@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=28';
-import { STORY } from './story.js?v=28';
-import { startRec, stopRec, isRecording } from './rec.js?v=28';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=28';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=29';
+import { STORY } from './story.js?v=29';
+import { startRec, stopRec, isRecording } from './rec.js?v=29';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=29';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -122,21 +122,41 @@ async function ensureEmu() {
 }
 // Spielstand nur des gewählten Modus löschen (Spiel-Speicher, Schnappschüsse, Friedhof, Solo-Zeit)
 const saveBase = (g) => GAMES[g].file.replace(/\.[^.]+$/, '') + (S.players === '2' ? '_zwei' : '_einzel');
+// Spielrunde im Zweispieler: "Neues Spiel" bei einem setzt beide zurück (auch wenn der andere gerade offline ist)
+const roundKey = (g) => `slc_round_${g}_${S.room}`;
+const getRound = (g) => +localStorage.getItem(roundKey(g)) || 1;
+async function wipeMode(g) {
+  const emu = await ensureEmu(), base = saveBase(g), paths = emu.filePaths(); let n = 0;
+  const dirs = new Set(Object.values(paths).filter((x) => typeof x === 'string' && x.startsWith('/')));
+  for (const dir of dirs) { let list = []; try { list = emu.FS.readdir(dir); } catch (e) { continue; } for (const f of list) if (f.startsWith(base + '.') || f.startsWith(base + '_')) { try { emu.FS.unlink(dir + '/' + f); n++; } catch (e) { } } }
+  await emu.FSSync();
+  const mk = S.players === '2' ? 'zwei_' + S.room : 'einzel';
+  for (const k of [`slc_dead_${g}_${mk}`, `slc_pstate_${g}_${mk}`, seedKey(g), snapKey(g, 'resume'), snapKey(g, 'quick'), `slc_routes_${base}`]) localStorage.removeItem(k);
+  if (S.players === '2') localStorage.removeItem('slc_solo_' + S.room);
+  return n;
+}
 async function newGame() {
-  const g = S.game in GAMES ? S.game : 'fr', modeTxt = S.players === '2' ? 'Zweispieler' : 'Einzelspieler';
-  if (!confirm(`Neues Spiel im ${modeTxt}?\n\nDer ${modeTxt}-Spielstand von ${GAMES[g].name} wird gelöscht. Der andere Modus bleibt unverändert.`)) return;
+  const g = S.game in GAMES ? S.game : 'fr', two = S.players === '2', modeTxt = two ? 'Zweispieler' : 'Einzelspieler';
+  if (!confirm(two ? `Neues Spiel im Zweispieler (Raum ${S.room})?\n\nEuer Zweispieler-Spielstand von ${GAMES[g].name} wird bei BEIDEN gelöscht, auch bei ${S.me === 'Dennis' ? 'Justin' : 'Dennis'}, sobald sein Handy verbunden ist. Einzelspieler bleibt unverändert.` : `Neues Spiel im ${modeTxt}?\n\nDer ${modeTxt}-Spielstand von ${GAMES[g].name} wird gelöscht. Der andere Modus bleibt unverändert.`)) return;
   try {
-    const emu = await ensureEmu(), base = saveBase(g), paths = emu.filePaths(); let n = 0;
-    const dirs = new Set(Object.values(paths).filter((x) => typeof x === 'string' && x.startsWith('/')));
-    for (const dir of dirs) { let list = []; try { list = emu.FS.readdir(dir); } catch (e) { continue; } for (const f of list) if (f.startsWith(base + '.') || f.startsWith(base + '_')) { try { emu.FS.unlink(dir + '/' + f); n++; } catch (e) { } } }
-    await emu.FSSync();
-    localStorage.removeItem(`slc_dead_${g}_${S.players === '2' ? 'zwei_' + S.room : 'einzel'}`);
-    if (S.players === '2') localStorage.removeItem('slc_solo_' + S.room);
-    localStorage.removeItem(seedKey(g));
-    localStorage.removeItem(snapKey(g, 'resume')); localStorage.removeItem(snapKey(g, 'quick'));
-    localStorage.removeItem(`slc_pstate_${g}_${S.players === '2' ? 'zwei_' + S.room : 'einzel'}`);
-    toast(`Neues Spiel bereit (${n} Dateien gelöscht). Jetzt „Weiterspielen“.`, 4000); renderStart();
+    const n = await wipeMode(g);
+    if (two) { localStorage.setItem(roundKey(g), String(Date.now())); localStorage.setItem('slc_round_announce', '1'); }
+    toast(two ? `Neues Spiel bereit. ${S.me === 'Dennis' ? 'Justin' : 'Dennis'} wird beim Verbinden automatisch mit zurückgesetzt. Jetzt „Weiterspielen“.` : `Neues Spiel bereit (${n} Dateien gelöscht). Jetzt „Weiterspielen“.`, 5000); renderStart();
   } catch (e) { toast('Löschen ging nicht: ' + e.message, 5000); }
+}
+function initRoundNet() {
+  const g = S.game in GAMES ? S.game : 'fr';
+  const announce = () => netSend({ t: 'round', id: getRound(g) });
+  onNet('server', announce); onNet('hello', announce);
+  onNet('round', async (d) => {
+    const mine = getRound(g); if (!d.id || d.id === mine) return;
+    if (d.id < mine) { announce(); return; }
+    // Partner hat ein neues Spiel gestartet: hier auch alles zurücksetzen und frisch starten
+    try { EMU && EMU.pauseGame(); } catch (e) { }
+    showBlock('🔄', `<b>${esc($('#pName').textContent)} hat ein neues Spiel gestartet.</b><br>Dein Zweispieler-Stand wird gelöscht, ihr fangt beide von vorn an.`, [['OK', () => { }]]);
+    await wipeMode(g); localStorage.setItem(roundKey(g), String(d.id));
+    setTimeout(() => location.replace(location.pathname + '?play'), 1500);
+  });
 }
 async function startGame() {
   const g = S.game in GAMES ? S.game : 'fr';
@@ -144,8 +164,8 @@ async function startGame() {
   $('#myName').textContent = S.me; $('#pName').textContent = S.me === 'Dennis' ? 'Justin' : 'Dennis';
   $('#pwait').textContent = S.players === '2' ? 'Warte auf ' + $('#pName').textContent + ' …' : 'Einzelspieler';
   initChat({ me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', demo: DEMO, peerHost: qs.get('broker') });
-  if (S.players === '2' && !DEMO) { initSolo(); initCoop(); initSeedNet(); initLive(); }
-  initSoul({ game: g, me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast, epoch: () => (running && SEEDCFG[running] ? mySeed() : 1) });
+  if (S.players === '2' && !DEMO) { initSolo(); initCoop(); initRoundNet(); initLive(); }
+  initSoul({ game: g, me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast, epoch: () => (S.players === '2' ? getRound(g) : 1) });
   if (DEMO) return startDemo();
   if (GAMES[g].sys === 'nds') { toast('DS-Emulator kommt noch'); return; }
   const rom = await dbGet('roms', g);
@@ -294,6 +314,7 @@ function decodeMon(raw) {
 const SEEDCFG = { fr: { varsOff: 0x1000, v: 0x4090 } };
 const seedKey = (g) => `slc_seed_${g}_${S.players === '2' ? 'zwei_' + S.room : 'einzel'}`;
 function mySeed() {
+  if (S.players === '2') return 1 + (getRound(running) % 65535); // Zweispieler: aus der gemeinsamen Spielrunde, bei beiden gleich
   let s = +localStorage.getItem(seedKey(running)) || 0;
   if (!s) { s = 1 + (crypto.getRandomValues(new Uint16Array(1))[0] % 65535); localStorage.setItem(seedKey(running), s); if (S.players === '2') netSend({ t: 'seed', s, fixed: false }); }
   return s;

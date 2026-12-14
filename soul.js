@@ -1,6 +1,6 @@
 // Soul-Link im Zweispieler: Teams austauschen, Tod erkennen, Paar beim Partner mit-töten, Friedhof.
 // Paar = gleicher Fangort (Met-Location-Byte). Daten laufen über die Chat-Verbindung (chat.js).
-import { netSend, onNet } from './chat.js?v=28';
+import { netSend, onNet } from './chat.js?v=29';
 
 const FR_MET = { 88: 'Alabastia', 89: 'Vertania City', 90: 'Marmoria City', 91: 'Azuria City', 92: 'Lavandia', 93: 'Orania City', 94: 'Prismania City', 95: 'Fuchsania City', 96: 'Zinnoberinsel', 97: 'Indigo-Plateau', 98: 'Saffronia City', 99: 'Route 4', 100: 'Route 10' };
 for (let r = 1; r <= 25; r++) FR_MET[100 + r] = 'Route ' + r;
@@ -49,15 +49,16 @@ export function shareState(last, nameOf) {
 
 // Wer im Kampf auf 0 KP fällt, ist tot (außer unsterbliche Starter). Schon während des Kampfes merken,
 // weil das Spiel nach einer Niederlage (Ohnmacht) alle im Pokémon-Center heilt.
-let wasInBattle = false, fainted = new Map();
+let wasInBattle = false, fainted = new Map(), startPids = new Set();
 export function checkDeaths(last, nameOf, natOf) {
   if (!G || !last) return;
+  if (last.inBattle && !wasInBattle) startPids = new Set(last.party.filter((m) => m && m.hp > 0).map((m) => m.pid)); // nur wer gesund in den Kampf ging, kann darin sterben
   if (last.inBattle) {
-    for (const m of last.party) if (m) { if (m.hp === 0) fainted.set(m.pid, m); else if (fainted.has(m.pid)) fainted.delete(m.pid); }
+    for (const m of last.party) if (m && startPids.has(m.pid)) { if (m.hp === 0) fainted.set(m.pid, m); else if (fainted.has(m.pid)) fainted.delete(m.pid); }
   }
   const ended = wasInBattle && !last.inBattle; wasInBattle = last.inBattle;
   if (!ended) return;
-  for (const m of last.party) if (m && m.hp === 0) fainted.set(m.pid, m);
+  for (const m of last.party) if (m && m.hp === 0 && startPids.has(m.pid)) fainted.set(m.pid, m);
   const list = [...fainted.values()]; fainted = new Map();
   for (const m of list) {
     if (immortal(m, natOf) || isDeadMet(pairKey(m))) continue;

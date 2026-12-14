@@ -14,7 +14,7 @@ export const isConnected = () => !!(C && C.conn && C.conn.open);
 export function netSend(obj) {
   try {
     if (C && C.conn && C.conn.open) { C.conn.send(obj); return true; }
-    if (C && C.conn && (obj.t === 'state' || obj.t === 'deadlist')) C.conn.send(obj); // Stand trotzdem auf dem Server ablegen
+    if (C && C.conn && (obj.t === 'state' || obj.t === 'deadlist' || obj.t === 'round')) C.conn.send(obj); // Stand trotzdem auf dem Server ablegen
   } catch (e) { }
   return false;
 }
@@ -199,7 +199,7 @@ async function connect(brokerOverride) {
   const conn = C.conn = {
     open: false,
     send: (obj) => {
-      const retain = obj.t === 'state' || obj.t === 'deadlist';
+      const retain = obj.t === 'state' || obj.t === 'deadlist' || obj.t === 'round';
       seal(key, { ...obj, _from: me, _id: Math.random().toString(36).slice(2, 10), _ts: Date.now() }).then((b) => {
         let n = 0;
         for (const c of clients) if (c && c.connected) {
@@ -221,6 +221,7 @@ async function connect(brokerOverride) {
     c.on('connect', () => {
       clearTimeout(wd);
       if (!conn.open) status(serverStatus() + ', warte auf ' + C.partner + ' …');
+      setTimeout(() => emit('server'), 300);
       c.subscribe([topic, topic + '/r/#'], { qos: 1 });
       seal(key, { t: 'hello', _from: me, _id: Math.random().toString(36).slice(2, 10), _ts: Date.now() }).then((b) => c.publish(topic, b, { qos: 1 }));
     });
