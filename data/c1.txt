@@ -1,0 +1,296 @@
+# Allgemeine Regeln
+## Ablauf der Challenge
+- Challenge 1: Feuerrot (Gen 1) → HeartGold/SoulSilver nur Johto (Gen 2) → Smaragd (Gen 3).
+- Challenge 2 (später): Platin (Gen 4) → Schwarz 2/Weiß 2 (Gen 5).
+- Jedes Spiel ist ein leicht angepasstes Original. Die App verkettet die Spiele einer Challenge.
+- Beide spielen dasselbe Spiel mit denselben Pokémon-Pools pro Route.
+- Kein Intro und keine Vor-Cutscenes: Man wählt nur „Dennis“ oder „Justin“ und startet direkt vor der Starterwahl.
+- Feste Starter in jedem Spiel: Dennis = Sonder-Bisasam (entwickelt sich nie, wächst mit: Lv 1–19 Bisasam-Werte 318, ab Lv 20 425, ab Lv 32 600 = KP 90, Ang 90, Vert 105, SpA 120, SpV 115, Init 80; lernt eigene starke Attacken). Justin = Tanhel (Lv 20 Metang, Lv 32 Metagross). Kein Team wird mitgenommen.
+- Rivalen nehmen immer den Feuer-Starter (Glurak, Tornupto, Lohgock).
+- Alle Starter von Gen 1–3 sind in jeder Region selten wild fangbar (jeweils über die Routen verteilt).
+- Nach dem Sieg über den Champion ist das Spiel zu Ende (kein Post-Game). Es geht direkt in die nächste Welt. Jeder darf allein in die nächste Welt wechseln.
+- Für die Challenge zählt nur das Hauptspiel bis zum Champion.
+## Spielmodi
+- Einzelspielermodus: Challenge allein, gleiche Regeln als Nuzlocke ohne Paare.
+- Zweispielermodus: nur Dennis und Justin, „Warte auf den anderen“, bis beide verbunden sind.
+- Beim Start wählt man Soft oder Extrem.
+- Soft: Die festen Starter (Sonder-Bisasam und Tanhel) sind unsterblich. Sie können im Kampf besiegt werden, zählen aber nie als tot und sind nach dem Kampf automatisch wieder voll geheilt. Es gibt keine Ohnmacht und keinen Rücksprung ins Pokémon-Center, ein verlorener Trainerkampf kann erneut versucht werden. Die Challenge kann so nie ganz scheitern.
+- Extrem: Auch die festen Starter können sterben. Wird das ganze Team besiegt, startet die Challenge wieder ganz von vorn mit ihrem ersten Spiel.
+- In beiden Modi: Alle anderen Pokémon, die besiegt werden, sind tot. Ihr Paar kommt in den Friedhof.
+## Soul-Link-Regeln
+- Pro Gebiet zählt nur die erste Begegnung (Gras, Wasser und Angeln zusammen = 1 Gebiet).
+- Die Fänge beider Spieler im selben Gebiet sind ein Paar. Die App verbindet Paare automatisch.
+- Stirbt ein Pokémon, kommen beide Pokémon des Paares in die Friedhof-Box (automatisch).
+- Shinys sind immer fangbar und zählen nicht als Gebietsfang. Shiny-Chance 1:1000.
+- Free-Pokémon (Geschenke, Statics, Legendäre) darf man immer zusätzlich mitnehmen. Sie liegen an einer festen Stelle zu einem festen Story-Zeitpunkt, ohne Suchen.
+- Free-Pokémon, die es im Original erst nach der Liga gibt, liegen ab dem 8. Orden im PC.
+## Level-Caps und Kämpfe
+- Jede Arena hat ein Level-Cap. Überleveln ist erlaubt, aber ein Pokémon über dem Cap darf nicht mit in die Arena.
+- Überlevelt einer ein Pokémon, darf auch das verbundene Pokémon des anderen nicht mit.
+- Man nimmt so viele Pokémon mit, wie der Leiter hat.
+- Jeder Arenaleiter hat 1 Pokémon, das nicht zu seinem Typ passt.
+- Heil-Items im Kampf nur so viele, wie der Gegner im selben Kampf benutzt hat.
+- Normale Trainer: abwechslungsreiche Teams nach Trainerklasse, etwas schlauere KI (aber nicht jeder wie die Top 4).
+- Gegnerische Trainer haben ab Lv 40 voll entwickelte Pokémon. Rüpel unter Lv 40 haben ab und zu schon entwickelte Pokémon.
+## Pokémon und Entwicklung
+- Typen und Attacken überall auf Stand Schwarz 2/Weiß 2 (physisch/speziell pro Attacke), kein Fee-Typ.
+- Babys entwickeln sich ab Lv 12.
+- Freundschafts-Entwicklungen auf festem Level (z.B. Iksbat ab Lv 32).
+- Tausch-Entwicklungen automatisch ab Lv 36. Tausch mit Item = Item wie einen Stein benutzen.
+- Evoli: Psiana mit Sonnenstein, Nachtara mit Mondstein.
+- Notbremse: Jedes Pokémon entwickelt sich spätestens ab Lv 40.
+- Besondere Pokémon: Jedes wilde Pokémon ist mit 10 % Chance „besonders“: perfekte Gene plus Bonus-Werte auf die zwei besten Werte, 1–2 starke Ei-/Lehrer-Attacken und 1–2 typfremde Sonderattacken (nicht absurd, z.B. Papinella mit Flammenwurf). Deutlicher Glitzer beim Auftauchen, Abzeichen im Bericht. Bleibt bei Entwicklung besonders.
+- Wildpokémon-Raten: „selten“ = 10 %, „sehr selten“ = 5 %, der Rest gleichmäßig verteilt.
+## Items und Extras (alle Spiele)
+- Ab Start: 99 Sonderbonbons (Level-Cap-Regel gilt trotzdem).
+- EP-Boost-Knopf im Menü (x5, an/aus).
+- Alle wichtigen Items (Fahrrad, Angeln, Itemradar usw.) ab Start im Beutel. Story-Items (Pokéflöte, Tee, Silph Scope usw.) gibt es normal an ihrer Story-Stelle.
+- Alle VMs ab Start im Beutel, aus dem Beutel nutzbar (auf der Karte mit passendem Orden). A-Knopf vor Wasser/Baum/Stein/Felsbrocken löst die VM automatisch aus. VM-Extra-Plätze auch im Kampf (bei den DS-Spielen, wenn technisch machbar).
+- TMs unbegrenzt nutzbar, Kompatibilität nach Gen-5-Stand.
+- Vor der Liga: Moveset jedes Pokémon neu zusammenstellen aus allem, was es bis dahin lernen konnte.
+- Zweiter Verkäufer in jedem Pokémarkt: zufällige besondere Items, jedes nur 1x, jede Stadt anders.
+- Items in der Welt zufällig, für jeden Spieler getrennt gewürfelt, nützlicher Pool, wenige gute Beeren.
+- Absturzgefährdete Nebenfunktionen sind aus (Untergrund, Online/Wireless, Geheimgeschenk, Pokéwalker, C-Gear-Online, Dream World usw.).
+## Die App
+- Web-App auf beiden iPhone-Homebildschirmen, eingebauter Emulator, jeder spielt sein eigenes Spiel.
+- Partnerbild klein oben rechts (ca. 3–4 cm). Antippen = oberes Viertel mit Partner-Spiel und Partner-Team.
+- Teams aktualisieren sich automatisch (animierte Sprites).
+- Spielstände online gesichert plus eine zweite Kopie.
+- Spezialbericht-Knopf: erkennt das Pokémon im Bild und zeigt Level-Attacken, Basiswerte, Wesen, Spielweise und Empfehlung (bei besonderen Pokémon die echten Sonderwerte).
+- Info-Knopf: ein Reiter pro Generation mit diesem Regelbuch, Suche (z.B. „Orden 1“) und Liste aller Fang-Orte (gefangen = ausgefüllt).
+- Info und Spezialbericht öffnen sich unten im Controller-Bereich, mit X schließbar. Beide Spielbilder bleiben sichtbar.
+- Telegram-/Anruf-Knopf optional.
+
+# Gen 1 – Feuerrot
+## Level-Caps
+- Orden 1 Rocko 15 | Orden 2 Misty 21 | Orden 3 Surge 26 | Orden 4 Erika 30 | Orden 5 Koga 38 | Orden 6 Sabrina 44 | Orden 7 Pyro 48 | Orden 8 Giovanni 52 | Top 4 ab 55 | Champion bis 63
+## Orden 1 – Rocko (Cap 15)
+- Kleinstein 12, Vulpix 13, Onix 15
+## Orden 2 – Misty (Cap 21)
+- Sterndu 18, Goldini 18, Togepi 19, Starmie 21
+## Orden 3 – Surge (Cap 26)
+- Voltobal 23, Magnetilo 23, Pikachu 24, Maschock 24, Raichu 26
+## Orden 4 – Erika (Cap 30)
+- Ultrigaria 27, Tangela 27, Kokowei 28, Smettbo 28, Giflor 30
+## Orden 5 – Koga (Cap 38)
+- Omot 35, Arbok 36, Sleimok 36, Sniebel 36, Golbat 37, Smogmog 38
+## Orden 6 – Sabrina (Cap 44)
+- Hypno 41, Pantimos 41, Rossana 42, Gengar 42, Psiana 43, Simsala 44
+## Orden 7 – Pyro (Cap 48)
+- Gallopa 45, Vulnona 45, Magmar 46, Geowaz 46, Hundemon 47, Arkani 48
+## Orden 8 – Giovanni (Cap 52)
+- Sandamer 49, Nidoqueen 50, Donphan 50, Nidoking 51, Rizeros 51, Snobilikat 52 (Ass)
+- Sonder-Snobilikat (nur Giovanni): KP 90, Ang 125, Vert 85, SpA 90, SpV 85, Init 125. In jedem Kampf 4 Attacken neu gewürfelt aus Finte, Schlitzer, Eisenschweif, Durchbruch, Donnerblitz, Spukball, Schwerttanz, Hyperstrahl.
+## Top 4 und Champion
+- Lorelei: Jugong 55, Austos 55, Lahmus 56, Rossana 56, Walraisa 56, Lapras 57
+- Bruno: Kicklee 56, Nockchan 56, Kapoera 56, Stahlos 57, Skaraborn 57, Machomei 58
+- Agathe: Golbat 57, Arbok 57, Zwirrklop 58, Banette 58, Zobiris 58, Gengar 59
+- Siegfried: Garados 58, Aerodactyl 58, Altaria 58, Seedraking 59, Brutalanda 59, Dragoran 60
+- Champion Blau: Tauboss 60, Simsala 61, Rizeros 61, Scherox 61, Arkani 62, Glurak 63
+## Rivale Blau
+- Ass immer genau auf dem Cap der nächsten Arena, Team wächst nach und nach (Vorstufen des Champion-Teams).
+- Labor: Starter Lv 5 | Route 22: 2 Pokémon, Ass 15 | Azuria: 4, Ass 21 | M.S. Anne: 4, Ass 26 | Pokémon-Turm: 5, Ass 38 | Silph: 6, Ass 44 | Route 22 vor der Liga: 6, Ass 55
+## Team Rocket
+- Rüpel-Pool: Rattfratz, Zubat, Rettan, Smogon, Sleima, Mauzi, Machollo, Tragosso, Nebulak, Traumato, Kleinstein, Sandan, Hunduster, Kramurx, Fiffyen (entwickeln sich mit Level).
+- Giovanni mit Arena-Team inkl. Sonder-Snobilikat: Versteck Prismania 4 Pokémon Lv 35–38, Silph 5 Pokémon Lv 41–44.
+## Free-Pokémon
+- Mondberg: Amonitas + Kabuto
+- Azuria nach Misty: Evoli
+- Prismania nach Erika: Porygon, Kicklee, Nockchan
+- Orania ab Orden 4: Mew Lv 30 unter dem LKW
+- Route 12 + 16: Relaxo
+- Fuchsania nach Koga: Aerodactyl
+- Silph: Lapras
+- Kraftwerk: Zapdos | Seeschauminseln: Arktos | Siegesstraße: Lavados
+- Im PC ab Orden 8: Mewtu
+## Routen
+- Starter wild: Bisasam (Vertania-Wald, Route 24), Glumanda (Route 4, Route 10), Schiggy (Route 25, Route 11), Endivie (Route 2), Feurigel (Route 3), Karnimani (Route 6), Geckarbor (Route 13), Flemmli (Route 8), Hydropi (Route 12).
+- Route 1 (Lv 2–5): Taubsi, Rattfratz, Habitak, Nidoran♀, Nidoran♂, Wiesor, Zigzachs, selten Pikachu, selten Schwalbini, selten Evoli
+- Route 22 (Lv 3–5): Rattfratz, Menki, Fukano, Vulpix, Sandan, Fiffyen, selten Ponita, selten Trasla, selten Kindwurm; Angeln Karpador, Quapsel, Goldini
+- Route 2 (Lv 3–6): Raupy, Hornliu, Myrapla, Knofensa, Ledyba, Samurzel, selten Abra, Machollo, Nincada, selten Trasla, selten Endivie
+- Vertania-Wald (Lv 4–7): Raupy, Hornliu, Paras, Pikachu, Waumpel, Webarak, selten Bluzuk, Skaraborn, Bisasam, selten Sichlor
+- Route 3 (Lv 5–9): Pummeluff, Rettan, Dodu, Snubbull, Flurmel, selten Smogon, Makuhita, selten Knacklion, selten Feurigel
+- Mondberg (Lv 7–11): Zubat, Kleinstein, Piepi, Paras, Zobiris, selten Onix, Lunastein, Machollo, selten Larvitar
+- Route 4 (Lv 8–12): Ponita, Mauzi, Dodu, Smogon, Frizelbliz, selten Evoli, Glumanda, selten Hunduster; Angeln Karpador, Enton, Sterndu
+- Route 24 (Lv 10–14): Abra, Bluzuk, Owei, Natu, Trasla, selten Sichlor, selten Wablu, selten Bisasam
+- Route 25 (Lv 11–15): Magnetilo, Voltobal, Tauboga, Voltilamm, Plusle, selten Schiggy, selten Elekid
+- Route 5 (Lv 12–16): Traumato, Tragosso, Teddiursa, Spoink, selten Pantimos, selten Absol
+- Route 6 (Lv 12–16): Tangela, Rihorn, Yanma, Loturzel, selten Pinsir, selten Karnimani; Angeln Krabby, Seeper, Muschas
+- Digdas Höhle (Lv 14–18): Digda, Phanpy, Nincada, selten Tragosso, selten Stollunior
+- Route 11 (Lv 14–18): Porenta, Ibitak, Rattikarl, Dummisel, Kecleon, selten Schlurp, selten Skaraborn, selten Schiggy; Angeln Seemon, Tentacha
+- Route 9 (Lv 15–19): Nidorino, Nidorina, Sleima, Hunduster, Schluppuck, selten Rihorn
+- Route 10 (Lv 16–20): Voltobal, Rihorn, Minun, selten Elektek, selten Glumanda
+- Felstunnel (Lv 16–20): Machollo, Onix, Zubat, Pottrott, Stollunior, selten Tanhel
+- Pokémon-Turm (Lv 18–24): Nebulak, Tragosso, Traunfugil, Zwirrlicht, selten Alpollo, selten Zobiris
+- Route 8 (Lv 18–22): Mauzi, Vulpix, Fukano, Eneco, selten Ditto, selten Snobilikat, selten Flemmli
+- Route 7 (Lv 18–22): Pummeluff, Ponita, Girafarig, Meditie, selten Rossana, selten Kirlia
+- Route 12 (Lv 22–26): Duflor, Ultrigaria, Tauboga, Hoothoot, Sonnkern, selten Chaneira, selten Kangama, selten Hydropi; Angeln Flegmon, Seemon, selten Dratini
+- Route 13 (Lv 22–26): Ditto, Omot, Wiesenior, selten Absol, selten Kindwurm, selten Geckarbor
+- Route 14 (Lv 24–28): Nidorino, Omot, Hoppspross, Tropius, selten Sichlor, selten Skaraborn
+- Route 15 (Lv 24–28): Arbok, Ibitak, Sniebel, Vipitis, selten Kangama, sehr selten Larvitar, selten Vibrava
+- Radweg Route 16–18 (Lv 25–30): Dodri, Rattikarl, Schlurp, Kramurx, Schwalbini, selten Panzaeron, Tauros
+- Safari-Zone (Lv 25–32): Tauros, Pinsir, Nidorina, Miltank, Skaraborn, Sengo, selten Chaneira, sehr selten Kindwurm, selten Larvitar; Angeln Dratini, selten Dragonir
+- Route 19–20 Surfen (Lv 30–36): Tentacha, Tentoxa, Sterndu, Lampi, Wailmer, selten Lapras; Angeln Seemon, Goldini, selten Corasonn
+- Seeschauminseln (Lv 30–38): Jurob, Golbat, Flegmon, Botogel, Seemops, selten Schneppke, selten Rossana, Jugong
+- Route 21 (Lv 30–36): Tangela, Tauboga, selten Pantimos, Pelipper, selten Garados
+- Pokémon-Villa (Lv 32–40): Sleima, Smogon, Ditto, Schneckmag, Qurtel, selten Magmar, selten Arkani, Hundemon
+- Kraftwerk (Lv 30–36): Magnetilo, Voltobal, Pikachu, Nasgnet, selten Elektek, selten Voltenso, Magneton
+- Route 23 (Lv 38–44): Ibitak, Arbok, Sandamer, Donphan, Knacklion, selten Pupitar, Draschel
+- Siegesstraße (Lv 40–46): Maschock, Geowaz, Golbat, Onix, sehr selten Tanhel, selten Draschel, Metang
+
+# Gen 2 – HeartGold/SoulSilver (Johto)
+## Level-Caps
+- Orden 1 Falk 15 | Orden 2 Kai 19 | Orden 3 Bianka 23 | Orden 4 Jens 28 | Orden 5 Hartwig 34 | Orden 6 Jasmin 38 | Orden 7 Norbert 41 | Orden 8 Sandra 46 | Top 4 ab 49 | Champion Siegfried bis 55
+- Johto-Starter (Endivie, Feurigel, Karnimani) selten wild.
+## Orden 1 – Falk (Cap 15)
+- Taubsi 12, Natu 13, Hoothoot 13, Fukano 14, Tauboga 15
+## Orden 2 – Kai (Cap 19)
+- Ledyba 16, Webarak 16, Tannza 17, Knacklion 17, Sichlor 19
+## Orden 3 – Bianka (Cap 23)
+- Snubbull 20, Pummeluff 20, Wiesenior 21, Marill 21, Miltank 23
+## Orden 4 – Jens (Cap 28)
+- Nebulak 24, Alpollo 25, Traunfugil 26, Zwirrlicht 26, Kramurx 26, Gengar 28
+## Orden 5 – Hartwig (Cap 34)
+- Maschock 31, Rasaff 31, Kapoera 32, Hariyama 32, Ursaring 32, Quappo 34
+## Orden 6 – Jasmin (Cap 38)
+- Magneton 35, Panzaeron 36, Stollrak 36, Flunkifer 36, Ampharos 37, Stahlos 38
+## Orden 7 – Norbert (Cap 41)
+- Jugong 39, Austos 39, Botogel 40, Firnontor 40, Morlord 40, Mamutel 41
+## Orden 8 – Sandra (Cap 46)
+- Garados 43, Libelldra 44, Altaria 44, Dragonir 45, Draschel 45, Seedraking 46 (Dragonir und Draschel bewusst unentwickelt)
+## Top 4 und Champion
+- Willi: Xatu 49, Girafarig 49, Lahmus 50, Guardevoir 50, Arkani 50, Psiana 51
+- Koga: Ariados 50, Smogmog 50, Sleimok 50, Toxiquak 51, Snibunna 51, Iksbat 52
+- Bruno: Kapoera 51, Nockchan 51, Kicklee 51, Lucario 52, Stahlos 52, Machomei 53
+- Melanie: Giflor 52, Nachtara 52, Absol 53, Kramshef 53, Hundemon 53, Despotar 54
+- Champion Siegfried: Garados 53, Aerodactyl 53, Glurak 54, Knakrack 54, Brutalanda 54, Dragoran 55
+## Rivale Silber
+- Rosalia: Feurigel 5 | Azalea: 3 Pokémon, Ass 23 | Turmruine: 4, Ass 28 | Dukatia-Untergrund: 5, Ass 46 | Siegesstraße: 6, Ass 49
+- Endteam: Snibunna, Iksbat, Magnezone, Simsala, Gengar, Tornupto (Ass). Vorher Vorstufen.
+## Team Rocket
+- Rüpel-Pool: Rattfratz, Zubat, Rettan, Smogon, Sleima, Mauzi, Traumato, Nebulak, Voltobal, Magnetilo, Kramurx, Hunduster, Sniebel, Skunkapuh, Glibunkel
+- Proton: Golbat, Smogmog, Sleimok, Toxiquak, Iksbat (Ass)
+- Lambda: Rattikarl, Smogmog, Skunkapuh, Arbok, Skuntank (Ass)
+- Athena: Arbok, Snobilikat, Snibunna, Toxiquak, Iksbat (Ass)
+- Atlas: Hundemon, Kramshef, Snibunna, Magneton, Hundemon, Despotar (Ass)
+- Level: Flegmon-Brunnen 16–19, Versteck Mahagonia 38–41, Radioturm 42–46
+## Free-Pokémon
+- Route 30 am Start: Togepi-Ei
+- Steineichenwald: Celebi Lv 15 am Schrein (ohne GS-Ball)
+- Dukatia nach Bianka: Evoli (Bill)
+- Route 36 nach Bianka: Mogelbaum Lv 20
+- Nach Hartwig: Pottrott (Anemonia), Rabauz (Kraterberg)
+- Wutsee: rotes Garados Lv 30
+- Einheitstunnel nach Jasmin: Lapras Lv 30
+- Turmruine nach Norbert: Raikou, Entei, Suicune statisch Lv 40
+- Nach Sandra: Lugia (Strudelinseln) + Ho-Oh (Glockenturm) Lv 45, Dratini mit Turbotempo (Drachenhöhle)
+## Routen
+- Route 29 (Lv 2–5): Wiesor, Hoothoot, Taubsi, Fiffyen, Bidiza, selten Pichu, Staralili, selten Fukano, selten Sheinux
+- Route 46 (Lv 2–5): Hoppspross, Phanpy, Kleinstein, Nincada, Machollo, Zirpurze, Bidiza, selten Onix, selten Haspiror
+- Route 30 (Lv 3–6): Ledyba, Webarak, Hornliu, Waumpel, Burmy, Wadribie, selten Endivie, Sichlor, selten Abra, selten Sheinux
+- Route 31 (Lv 4–7): Knofensa, Myrapla, Bluzuk, Samurzel, Knospi, Pachirisu, selten Feurigel, Evoli, selten Hunduster, selten Riolu
+- Dunkelhöhle (Lv 4–8): Zubat, Digda, Dummisel, Flurmel, Mobai, selten Teddiursa, sehr selten Larvitar, selten Machollo, selten Kaumalat
+- Route 32 (Lv 6–10): Voltilamm, Natu, Felino, Rettan, Plusle, Kikugi, Sheinux, selten Karnimani, selten Chelast; Angeln Lampi, Remoraid, Quapsel, Baldorfish, Finneon, selten Dratini
+- Einheitstunnel (Lv 7–11): Sandan, Onix, Felino, Stollunior, Hippopotas, Pionskora, selten Pottrott, sehr selten Kaumalat, selten Larvitar
+- Route 33 (Lv 8–12): Habitak, Hoothoot, Kramurx, Schwalbini, Plaudagei, Staralili, selten Ponita, selten Bisasam
+- Flegmon-Brunnen (Lv 8–12): Flegmon, Zubat, Schalellos, Glibunkel, selten Lahmus; Angeln Barschwa, selten Seeper
+- Steineichenwald (Lv 9–13): Tannza, Paras, Webarak, Knilz, Pantimimi, Burmy, selten Skaraborn, Pinsir, selten Sichlor, selten Geckarbor, selten Panflam
+- Alph-Ruinen (Lv 10–14): Icognito, Farbeagle, Natu, Bronzel, Abra, selten Evoli, sehr selten Riolu, Amonitas, selten Girafarig, selten Koknodon, selten Schilterus
+- Route 34 (Lv 10–14): Abra, Ditto, Snubbull, Rattfratz, Trasla, Wonneira, Klingplim, selten Pii, selten Kangama, selten Glumanda, selten Riolu
+- Route 35 (Lv 12–16): Fukano, Nidoran♀, Nidoran♂, Yanma, Hunduster, Frizelbliz, Bamelin, Haspiror, selten Ponita, selten Teddiursa, selten Schiggy, selten Plinfa; Angeln selten Dratini
+- Nationalpark (Lv 12–16): Ledyba, Sonnkern, Hornliu, Volbeat, Illumise, Knacklion, Charmian, Wadribie, Zirpurze, selten Skaraborn, Sichlor, Wablu, selten Pinsir, selten Flemmli
+- Route 36 (Lv 14–18): Vulpix, Pichu, Zubat, Girafarig, Sniebel, Meditie, Driftlon, Kikugi, sehr selten Kindwurm, selten Rihorn, selten Hydropi
+- Route 37 (Lv 16–20): Noctuh, Damhirplex, Ariados, Rihorn, Vulpix, Pionskora, Luxio, selten Absol, sehr selten Larvitar, selten Hunduster, selten Kaumalat
+- Turmruine (Lv 16–22): Smogon, Schneckmag, Zubat, Zwirrlicht, Kryppuk, selten Magby, Nebulak, selten Alpollo, selten Rotom
+- Route 38 (Lv 18–22): Miltank, Tauros, Mauzi, Flegmon, Wingull, Staravia, selten Chaneira, Elekid, selten Ponita, selten Mampfaxo
+- Route 39 (Lv 18–22): Miltank, Tauros, Tauboga, Flegmon, Haspiror, Bamelin, selten Kangama, Vipitis, Fluffeluff, selten Maschock
+- Route 40–41 Surfen (Lv 22–28): Tentacha, Mantax, Jurob, Sterndu, Wailmer, Lampi, Mantirps, Finneon, Schalellos, selten Lapras; Angeln Seeper, Corasonn
+- Strudelinseln (Lv 24–30): Jurob, Seemon, Golbat, Krabby, Seemops, Shnebedeck, Bojelin, selten Schneppke, selten Jugong
+- Route 42 (Lv 26–32): Rasaff, Granbull, Waaty, Ponita, Sonnfel, Venuflibis, Luxio, selten Gallopa, selten Kramshef
+- Kraterberg (Lv 26–32): Machollo, Kleinstein, Marill, Zubat, Zobiris, Hippopotas, selten Lunastein, selten Pupitar, selten Panflam, selten Knarksel
+- Route 43 (Lv 28–34): Girafarig, Omot, Sonnflora, Absol, Glibunkel, Staravia, selten Hundemon, selten Chelast
+- Wutsee (Lv 28–34): Golking, Seemon, Morlord, Welsar, Gastrodon, selten Dragonir, selten Garados, selten Plinfa; Angeln Lumineon
+- Route 44 (Lv 30–36): Griffel, Schlurp, Tangela, Woingenau, Kecleon, Tangoloss, sehr selten Lucario, selten Scherox, selten Elevoltek
+- Johto-Safari (Lv 30–38): Kangama, Chaneira, Tauros, Pinsir, Skaraborn, Sengo, Yanmega, Rameidon, Bollterus, selten Dratini, sehr selten Larvitar, selten Dragonir, selten Togekiss
+- Eispfad (Lv 32–38): Quiekel, Kussilla, Sniebel, Botogel, Jurob, Shnebedeck, selten Rossana, Glaziola, Schneppke, selten Jugong, selten Snibunna, selten Mamutel
+- Route 45 (Lv 34–40): Skorgla, Panzaeron, Donphan, Geowaz, Stollrak, Piondragi, selten Pupitar, Rizeros, selten Rihornior, selten Knarksel, selten Skorgro
+- Drachenhöhle (Lv 36–42): Dratini, Dragonir, Kindwurm, Kaumalat, Vibrava, Kaumalat, selten Seedraking, Altaria, selten Garados, selten Knarksel
+- Route 27 (Lv 40–46): Gallopa, Dodri, Arbok, Sandamer, Staraptor, Luxtra, selten Pupitar, Flunkifer, selten Arkani, selten Magbrant
+- Route 26 (Lv 42–48): Rizeros, Tauros, Ibitak, Hariyama, Magbrant, Elevoltek, Staraptor, selten Arkani, Kangama, selten Despotar
+- Siegesstraße (Lv 44–50): Golbat, Geowaz, Rasaff, Ursaring, Stollrak, Lucario, Rihornior, Zwirrfinst, selten Pupitar, Draschel, selten Despotar, sehr selten Dragoran, selten Galagladi, selten Frosdedje
+
+# Gen 3 – Smaragd (Hoenn)
+## Level-Caps
+- Orden 1 Felizia 15 | Orden 2 Kamillo 19 | Orden 3 Walter 25 | Orden 4 Flavia 30 | Orden 5 Norman 33 | Orden 6 Wibke 36 | Orden 7 Ben & Svenja 44 | Orden 8 Wassili 48 | Top 4 ab 51 | Champion Troy bis 58
+- Wassili ist Arenaleiter 8 (statt Juan), Troy ist Champion. Hoenn-Starter selten wild.
+## Orden 1 – Felizia (Cap 15)
+- Kleinstein 12, Flurmel 13, Liliep 13, Amonitas 14, Nasgnet 15
+## Orden 2 – Kamillo (Cap 19)
+- Meditie 17, Machollo 17, Kapoera 18, Pelipper 18, Hariyama 19
+## Orden 3 – Walter (Cap 25)
+- Voltobal 22, Plusle 23, Minun 23, Azumarill 23, Magneton 24, Voltenso 25
+## Orden 4 – Flavia (Cap 30)
+- Camaub 27, Schneckmag 27, Magmar 28, Hundemon 28, Smogmog 28, Qurtel 30
+## Orden 5 – Norman (Cap 33)
+- Geradaks 30, Muntier 31, Kangama 31, Tauros 31, Arkani 32, Letarking 33
+## Orden 6 – Wibke (Cap 36)
+- Schwalboss 33, Pelipper 33, Tropius 34, Panzaeron 34, Absol 34, Altaria 36
+## Orden 7 – Ben & Svenja (Cap 44, Doppelkampf)
+- Ben: Sonnfel 42, Hundemon 42, Metagross 44
+- Svenja: Lunastein 42, Lapras 43, Guardevoir 44
+## Orden 8 – Wassili (Cap 48)
+- Wailord 45, Golking 45, Seedraking 46, Altaria 46, Kappalores 47, Milotic 48
+## Top 4 und Champion
+- Ulrich: Zobiris 51, Hundemon 51, Tengulist 52, Kappalores 52, Despotar 52, Absol 53
+- Antonia: Banette 52, Zwirrklop 52, Traunfugil 52, Banette 53, Iksbat 53, Gengar 54
+- Frosina: Firnontor 53, Jugong 53, Rossana 53, Austos 54, Starmie 54, Walraisa 55
+- Dragan: Garados 54, Altaria 54, Libelldra 55, Seedraking 55, Dragoran 55, Brutalanda 56
+- Champion Troy: Panzaeron 55, Wielie 55, Armaldo 56, Stolloss 56, Stahlos 57, Metagross 58
+## Rivalen
+- Maike: Route 103 Flemmli 5 | Route 110: 3 Pokémon, Ass 25 | Route 119: 5, Ass 36 | Seegrasulb: 6, Ass 44. Endteam Pelipper, Tropius, Kappalores, Magnayen, Altaria, Lohgock.
+- Heiko (Siegesstraße): Roselia 50, Magneton 51, Kappalores 51, Altaria 52, Libelldra 52, Guardevoir 53
+## Team Aqua und Team Magma
+- Aqua-Pool: Kanivanha, Fiffyen, Zubat, Tentacha, Krabby, Krebscorps, Sniebel, Kramurx, Lampi, Quapsel, Muschas, Seemops, Marill, Schluppuck, Goldini
+- Magma-Pool: Camaub, Schneckmag, Fukano, Vulpix, Ponita, Hunduster, Qurtel, Kleinstein, Sandan, Phanpy, Tragosso, Knacklion, Zubat, Rihorn, Magby
+- Marc: Camerupt (Ass), Hundemon, Iksbat, Rizeros, Donphan, Magcargo. Schlotberg 4 Pokémon Lv 27–30, Versteck 6 Pokémon Lv 40–43
+- Adrian: Tohaido (Ass), Garados, Absol, Krebutack, Tentoxa, Mantax. Meeresgrundhöhle 6 Pokémon Lv 45–48
+## Free-Pokémon
+- Bad Lavastadt nach Flavia: Isso-Ei
+- Wüste nach Flavia: Liliep + Anorith
+- Wetterinstitut: Formeo
+- Route 120: Kecleon
+- Moosbach nach Ben & Svenja: Tanhel
+- Meteorfälle nach Ben & Svenja: Jirachi
+- Nach Wassili: Rayquaza, Groudon + Kyogre, Latias + Latios (Lv 50), Regirock, Regice, Registeel ohne Rätsel (Lv 45)
+- Im PC ab Orden 8: Deoxys
+## Routen
+- Route 101 (Lv 2–5): Fiffyen, Zigzachs, Schwalbini, selten Fukano, sehr selten Kindwurm, selten Trasla
+- Route 103 (Lv 2–5): Wingull, Zigzachs, selten Abra, Evoli, Geckarbor, selten Wablu; Angeln Karpador, Tentacha, sehr selten Dratini
+- Route 102 (Lv 3–6): Gehweiher, Loturzel, Samurzel, Waumpel, Hornliu, selten Trasla, Flemmli, selten Makuhita
+- Route 104 (Lv 4–7): Schwalbini, Wingull, Hoppspross, Azurill, selten Hydropi, selten Marill; Angeln Karpador, Tentacha
+- Blütenburg-Wald (Lv 5–8): Bummelz, Knilz, Pikachu, Nincada, selten Sichlor, Skaraborn, selten Bisasam
+- Route 116 (Lv 6–10): Eneco, Flurmel, Machollo, selten Ponita, sehr selten Tanhel, selten Abra
+- Metarost-Tunnel (Lv 7–11): Stollunior, Kleinstein, Flurmel, selten Onix, selten Larvitar
+- Granithöhle (Lv 9–13): Makuhita, Zobiris, Flunkifer, Nasgnet, Zubat, sehr selten Larvitar, selten Onix
+- Route 110 (Lv 12–16): Frizelbliz, Plusle, Minun, Magnetilo, Voltobal, selten Pikachu, selten Elekid
+- Route 117 (Lv 14–18): Roselia, Marill, Ponita, Hunduster, selten Trasla, Absol, selten Evoli; Angeln sehr selten Dratini
+- Wüste Route 111 (Lv 20–26): Puppance, Knacklion, Tuska, Sandan, Tragosso, selten Rihorn, selten Vibrava
+- Route 112 (Lv 20–24): Camaub, Fukano, Vulpix, Maschock, selten Magby, selten Hundemon
+- Feuerweg (Lv 20–26): Qurtel, Schneckmag, Glumanda, Feurigel, selten Magmar, Flemmli, selten Jungglut
+- Route 113 (Lv 22–26): Skorgla, Panzaeron, Wablu, Pandir, selten Vibrava, selten Altaria
+- Route 114 (Lv 22–28): Vipitis, Sengo, Bisasam, Endivie, selten Absol, Tropius, selten Larvitar; Angeln Schmerbe
+- Meteorfälle (Lv 24–30): Kindwurm, Lunastein, Sonnfel, selten Draschel, Tanhel, selten Metang; Angeln Dratini, selten Dragonir, Seeper
+- Schlotpass (Lv 26–30): Camaub, Spoink, Maschock, Georok, selten Glutexo, Tanhel, selten Camerupt
+- Meer Route 105–109 (Lv 28–34): Tentacha, Wingull, Pelipper, Schiggy, Karnimani, Hydropi, selten Lapras; Angeln Kanivanha, Seeper, Sterndu, selten Dratini
+- Route 118 (Lv 30–34): Voltenso, Absol, Elektek, Schwalboss, selten Hundemon; Angeln Kanivanha, selten Dragonir, selten Garados
+- Route 119 (Lv 32–36): Tropius, Sichlor, Skaraborn, Bisaknosp, selten Scherox, Altaria, selten Pinsir; Angeln Barschwa 10 %, selten Garados
+- Route 120 (Lv 34–38): Absol, Kapilz, Tropius, Hundemon, Reptain, Jungglut, Moorabbel, selten Pupitar, Draschel, selten Scherox
+- Route 121 (Lv 34–38): Kirlia, Psiana, Nachtara, Vulnona, Banette, Pelipper, selten Arkani, Metang, selten Gengar
+- Safari-Zone (Lv 34–40): Kangama, Tauros, Pinsir, Skaraborn, Relaxo, Lapras, Chaneira, Rizeros, Scherox, Girafarig, selten Dragonir, Pupitar, Draschel, sehr selten Aerodactyl, sehr selten Dragoran
+- Pyroberg (Lv 36–42): Shuppet, Palimpalim, Gengar, Banette, Zwirrklop, Traunfugil, Zobiris, Firnontor, Gipfel Altaria, selten Absol, sehr selten Metang, selten Iksbat
+- Route 123 (Lv 36–40): Ursaring, Hundemon, Gallopa, Lorblatt, Arkani, selten Scherox, selten Despotar
+- Meer Route 124–134 (Lv 40–46): Tentoxa, Pelipper, Wailord, Lanturn, Mantax, Turtok, Impergator, Sumpex, selten Lapras; Angeln Garados, Kingler, Liebiskus, selten Seedraking
+- Tauchgebiete (Lv 40–46): Perlu, Lanturn, Corasonn, Relicanth, selten Lapras, Seedraking, selten Milotic
+- Höhle der Ursprünge (Lv 42–48): Golbat, Zwirrklop, Geowaz, Stahlos, selten Despotar, selten Metang
+- Siegesstraße (Lv 46–52): Machomei, Hariyama, Stolloss, Golbat, Geowaz, selten Brutalanda, Metagross, Despotar, selten Dragoran
+

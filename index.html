@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script src="coi-serviceworker.js"></script>
+<script src="peerjs.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#3b2fc9">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Soul-Link-Challenge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-skin="lila">
+
+<!-- Startbildschirm -->
+<section id="start" class="screen">
+  <div class="start-card">
+    <h1><span>SOUL-LINK</span>CHALLENGE</h1>
+    <div class="starters" id="starters"></div>
+    <div class="opt">
+      <label>Modus</label>
+      <div class="seg" data-key="players"><button data-v="1" class="on">Einzelspieler</button><button data-v="2">Zweispieler</button></div>
+    </div>
+    <div class="opt">
+      <label>Challenge</label>
+      <div class="seg" data-key="challenge"><button data-v="1" class="on">1: Gen 1–3</button><button data-v="2" disabled>2: Gen 4–5 (später)</button></div>
+    </div>
+    <div class="opt">
+      <label>Schwierigkeit</label>
+      <div class="seg" data-key="mode"><button data-v="soft" class="on">Soft</button><button data-v="extrem">Extrem</button></div>
+    </div>
+    <div class="opt">
+      <label>Ich bin</label>
+      <div class="seg" data-key="me"><button data-v="Dennis" class="on">Dennis</button><button data-v="Justin">Justin</button></div>
+    </div>
+    <div class="opt" id="roomOpt">
+      <label>Raumcode (bei euch beiden gleich, für Chat und Partnerbild)</label>
+      <input id="room" class="txt" maxlength="24" placeholder="z. B. kessler-brueder" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="opt">
+      <label>Farbe</label>
+      <div class="skins" id="skins"></div>
+    </div>
+    <div class="roms" id="roms"></div>
+    <button id="play" class="big">Weiterspielen</button>
+    <p class="hint" id="starthint"></p>
+  </div>
+</section>
+
+<!-- Spielbildschirm im Handheld-Look -->
+<section id="game" class="screen hidden">
+  <div class="lid">
+    <div class="screws"><i></i><i></i><i></i></div>
+    <div class="bezel">
+      <div class="top" id="top">
+        <div class="side left" id="sideMenu">
+          <button class="round sidebtn" id="bSide" style="--c:#e0a526"><b>☰</b><small>Menü</small></button>
+          <div class="fold" id="fold">
+            <button class="round" id="bInfo" style="--c:#2f86d6"><b>i</b><small>Info</small></button>
+            <button class="round" id="bReport" style="--c:#27a35a"><b>B</b><small>Bericht</small></button>
+            <button class="round" id="bCall" style="--c:#8e44ad"><b>T</b><small>Anruf</small></button>
+            <button class="round" id="bSave" style="--c:#6f7b85"><b>S</b><small>Sichern</small></button>
+            <button class="round" id="bRec" style="--c:#e74c3c"><b>●</b><small>Aufnahme</small></button>
+          </div>
+          <button class="round chatbtn" id="bChat" style="--c:#16a085"><b><svg viewBox="0 0 24 24" width="18" height="18"><path fill="#fff" d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg></b><small>Chat</small><em class="badge hidden" id="chatBadge">0</em></button>
+        </div>
+        <div class="partner" id="partner">
+          <canvas id="pcanvas" width="240" height="160"></canvas>
+          <div class="pwait" id="pwait">Einzelspieler</div>
+        </div>
+        <div class="capbar" id="capbar"><div class="capt" id="capT"></div><div class="capteam" id="capTeam"></div></div>
+        <div class="teams">
+          <div class="tm"><div class="tmh"><b id="pName">Justin</b><span id="pLoc"></span></div><div class="row" id="pTeam"></div></div>
+          <div class="tm me"><div class="tmh"><b id="myName">Dennis</b><span id="myLoc"></span></div><div class="row" id="myTeam"></div></div>
+        </div>
+      </div>
+      <div class="screenwrap"><canvas id="canvas" width="240" height="160"></canvas><img id="demoimg" class="hidden" alt=""><button class="recbadge hidden" id="recBadge"><i></i>REC <span id="recBadgeT">0:00</span> · Stopp</button></div>
+    </div>
+    <div class="brand">SOUL·LINK</div>
+  </div>
+  <div class="hinge"><i></i><i></i><i></i></div>
+  <div class="base" id="base">
+    <div class="shoulders"><button class="sh l" data-k="L">L</button><button class="gear" id="bMenu" aria-label="Menü">⚙</button><button class="sh r" data-k="R">R</button></div>
+    <div class="leds"><i class="on"></i><i></i></div>
+    <div class="pads">
+      <div class="dwell" id="dwell"><div class="dpad" id="dpad"><span class="u">▲</span><span class="d">▼</span><span class="lft">◀</span><span class="rgt">▶</span><i></i></div></div>
+      <div class="abwell"><button class="ab b" data-k="B">B</button><button class="ab a" data-k="A">A</button></div>
+    </div>
+    <div class="speaker"></div>
+    <div class="ss"><div><label>SELECT</label><button data-k="Select"></button></div><div><label>START</label><button data-k="Start"></button></div></div>
+
+    <!-- Info / Bericht öffnen sich hier im Controller-Bereich -->
+    <div class="panel hidden" id="panel">
+      <div class="phead"><div class="tabs" id="tabs"></div><button class="x" id="pclose">✕</button></div>
+      <div class="pbody" id="pbody"></div>
+    </div>
+  </div>
+
+  <!-- kleines Menü -->
+  <div class="menu hidden" id="menu">
+    <button data-act="speed">Schneller (x2)</button>
+    <button data-act="qsave">Schnellspeichern (Slot 1)</button>
+    <button data-act="qload">Schnellladen (Slot 1)</button>
+    <button data-act="export">Spielstand exportieren</button>
+    <button data-act="import">Spielstand importieren</button>
+    <button data-act="skin">Farbe wechseln</button>
+    <button data-act="home">Zum Startbildschirm</button>
+    <button data-act="close">Schließen</button>
+  </div>
+  <div class="toast hidden" id="toast"></div>
+  <div class="recdone hidden" id="recDone"><b id="recDoneT">Clip fertig</b><p>Hochkant 1080×1920, Spielbild scharf in der Mitte, oben und unten Platz für Text.</p><button id="recShare" class="big">In Fotos sichern / Teilen</button><button id="recSave">Herunterladen</button><button id="recClose">Schließen</button></div>
+
+  <!-- Chat mit dem Partner -->
+  <div class="peek hidden" id="chatPeek"></div>
+  <div class="chat hidden" id="chat">
+    <div class="chead"><b id="chatTitle">Chat</b><span class="cstat" id="chatStat"></span><button class="x" id="chatClose" aria-label="Schließen">✕</button></div>
+    <div class="clist" id="chatList"></div>
+    <div class="quick" id="chatQuick"></div>
+    <div class="recbar hidden" id="recBar"><i></i><span id="recTime">0:00</span><small>Loslassen = senden · zur Seite ziehen = abbrechen</small></div>
+    <form class="cform" id="chatForm"><input id="chatIn" maxlength="300" placeholder="Nachricht …" autocomplete="off" enterkeyhint="send"><button type="submit" id="chatSend" class="hidden">➤</button><button type="button" id="chatMic" class="mic" aria-label="Sprachnachricht gedrückt halten"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#fff" d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2z"/></svg></button></form>
+  </div>
+</section>
+<input type="file" id="file" class="hidden">
+<script type="module" src="app.js"></script>
+</body>
+</html>
