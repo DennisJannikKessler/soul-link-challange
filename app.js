@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=23';
-import { STORY } from './story.js?v=23';
-import { startRec, stopRec, isRecording } from './rec.js?v=23';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=23';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=24';
+import { STORY } from './story.js?v=24';
+import { startRec, stopRec, isRecording } from './rec.js?v=24';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=24';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -167,7 +167,7 @@ async function startGame() {
     watchCanvas(cv);
     CVINFO.start = [cw, ch];
     setInterval(() => { if (cv.width !== cw || cv.height !== ch) { CVINFO.seen.add(cv.width + 'x' + cv.height); CVINFO.resets++; cv.width = cw; cv.height = ch; } }, 500);
-    applySpeed();
+    applySpeed(); applyMute();
     setInterval(poll, 2000);
     setInterval(backupSave, 10000);
   } catch (e) { toast(e.message, 5000); }
@@ -197,6 +197,7 @@ function watchCanvas(cv) {
     showBlock('🖥', '<b>Das Spielbild ist weg.</b><br>Das passiert auf dem iPhone manchmal nach einem App-Wechsel. Neu laden, du machst genau dort weiter, wo du warst.', [['Neu laden', () => refreshKeepState()]]);
   });
 }
+function applyMute() { try { EMU && EMU.setVolume(S.mute ? 0 : 1); } catch (e) { } const b = $('#menu [data-act=mute]'); if (b) b.textContent = 'Spielton: ' + (S.mute ? 'aus 🔇' : 'an 🔊'); }
 function applySpeed() { try { EMU.setCoreSettings({ autoSaveStateEnable: true, restoreAutoSaveStateOnLoad: true, autoSaveStateTimerIntervalSeconds: 86400 }); } catch (e) { } try { EMU.setCoreSettings({ baseFpsTarget: Math.round(60 * S.speed) }); } catch (e) { try { EMU.setFastForwardMultiplier(Math.round(S.speed)); } catch (e2) { } } }
 function show(id) { $('#start').classList.toggle('hidden', id !== 'start'); $('#game').classList.toggle('hidden', id !== 'game'); requestAnimationFrame(fitPads); setTimeout(fitPads, 400); }
 
@@ -327,14 +328,17 @@ async function checkSeed(m, y, sb1, party, inBattle) {
   const a = sb1 + c.varsOff + (c.v - 0x4000) * 2, want = mySeed();
   if (m.u16(a) !== want && await pokeRam16(a, want)) console.log('Zusatz-Starter-Seed gesetzt', want);
 }
-let LAST = null, savedBadges = -1;
+let LAST = null, savedBadges = -1, LIVEFAST = false; const CB2COUNT = {};
 async function poll() {
   if (!EMU || !running || !SYMS[running]) return;
   try {
     const st = await readState(); if (!st) return;
     const m = mem(st), y = SYMS[running];
     const party = []; for (let i = 0; i < 6; i++) party.push(decodeMon(m.bytes(y.gPlayerParty + i * 100, 100)));
-    const inBattle = (m.u32(y.gMain + 4) & ~1) === (y.BattleMainCB2 & ~1);
+    const cb2 = m.u32(y.gMain + 4) & ~1, inBattle = cb2 === (y.BattleMainCB2 & ~1);
+    CB2COUNT[cb2] = (CB2COUNT[cb2] || 0) + 1; // häufigster Wert = Oberwelt
+    const ow = +Object.keys(CB2COUNT).reduce((a, k) => (CB2COUNT[k] > (CB2COUNT[a] || 0) ? k : a), cb2);
+    LIVEFAST = inBattle || cb2 !== ow;
     const enemyParty = inBattle ? [0, 1, 2, 3, 4, 5].map((i) => decodeMon(m.bytes(y.gEnemyParty + i * 100, 100))).filter(Boolean) : [];
     const enemy = enemyParty[0] || null;
     const trainerBattle = inBattle && !!(m.u32(y.gBattleTypeFlags) & 0x8);
@@ -377,7 +381,7 @@ function initLive() {
   let next = 0, busy = false;
   window.SLC_AFTERDRAW = (gl) => {
     const now = performance.now(); if (now < next || busy || !isConnected()) return;
-    next = now + 330; busy = true;
+    next = now + (LIVEFAST ? 110 : 330); busy = true; // Kampf/Menü flüssiger, Oberwelt sparsam
     gx.drawImage(gl.canvas, 0, 0, 240, 160);
     grab.toBlob((bl) => {
       if (!bl) { busy = false; return; }
@@ -824,6 +828,7 @@ function bindUi() {
     if (a === 'refresh') refreshKeepState();
     if (a === 'techinfo') techInfo();
     if (a === 'qload') { if (!EMU) toast('Noch kein Spiel geladen'); else if (coop()) { netSend({ t: 'jqload_req' }); toast(`Frage ${$('#pName').textContent}, ob ihr beide zurückladet …`, 4000); } else { const ok = EMU.loadStateSlot(1, 0); toast(ok === false ? 'Noch kein Schnellspeicher' : 'Schnell geladen'); } }
+    if (a === 'mute') { S.mute = !S.mute; saveS(); applyMute(); toast(S.mute ? 'Spielton aus. Sprachnachrichten hörst du trotzdem.' : 'Spielton an'); }
     if (a === 'speed') { const L = [2.5, 1, 1.5, 2, 3, 4]; S.speed = L[(L.indexOf(S.speed) + 1) % L.length]; saveS(); if (EMU) applySpeed(); $('#menu [data-act=speed]').textContent = 'Tempo: x' + String(S.speed).replace('.', ','); toast('Tempo x' + String(S.speed).replace('.', ',')); }
     if (a === 'export') exportSave();
     if (a === 'import') pickFile('.sav', (f) => EMU && EMU.uploadSaveOrSaveState(f, () => { toast('Importiert, Spiel startet neu'); EMU.quickReload(); }));
@@ -852,5 +857,6 @@ function startDemo() {
   if (qs.get('testrom')) { const b = new Uint8Array(await (await fetch(qs.get('testrom'))).arrayBuffer()); await dbPut('roms', 'fr', b); }
   initStart(); bindButtons(); bindUi();
   $('#menu [data-act=speed]').textContent = 'Tempo: x' + String(S.speed).replace('.', ',');
+  applyMute();
   if (qs.has('play')) startGame();
 })();
