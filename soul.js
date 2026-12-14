@@ -1,6 +1,6 @@
 // Soul-Link im Zweispieler: Teams austauschen, Tod erkennen, Paar beim Partner mit-töten, Friedhof.
 // Paar = gleicher Fangort (Met-Location-Byte). Daten laufen über die Chat-Verbindung (chat.js).
-import { netSend, onNet } from './chat.js?v=32';
+import { netSend, onNet } from './chat.js?v=33';
 
 const FR_MET = { 88: 'Alabastia', 89: 'Vertania City', 90: 'Marmoria City', 91: 'Azuria City', 92: 'Lavandia', 93: 'Orania City', 94: 'Prismania City', 95: 'Fuchsania City', 96: 'Zinnoberinsel', 97: 'Indigo-Plateau', 98: 'Saffronia City', 99: 'Route 4', 100: 'Route 10' };
 for (let r = 1; r <= 25; r++) FR_MET[100 + r] = 'Route ' + r;

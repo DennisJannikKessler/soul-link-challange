@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=32';
-import { STORY } from './story.js?v=32';
-import { startRec, stopRec, isRecording } from './rec.js?v=32';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, pendingDeath, fightDone, graveyard, metName, pairKey } from './soul.js?v=32';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=33';
+import { STORY } from './story.js?v=33';
+import { startRec, stopRec, isRecording } from './rec.js?v=33';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, pendingDeath, fightDone, graveyard, metName, pairKey } from './soul.js?v=33';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -77,8 +77,27 @@ function initStart() {
   $('#starters').innerHTML = [1, 4, 7].map((n) => `<div data-nat="${n}" style="width:80px;height:80px;${sprStyle(n, 80)}"></div>`).join('');
   $('#play').onclick = startGame;
   $('#newgame').onclick = newGame;
+  if (S.legacyRoom === undefined) { S.legacyRoom = S.room || ''; if (S.room) rememberRoom(); saveS(); }
   $('#room').value = S.room || '';
-  $('#room').oninput = () => { S.room = $('#room').value.trim(); saveS(); };
+  $('#room').oninput = () => { S.room = $('#room').value.trim(); saveS(); renderStart(); };
+  $('#room').onchange = () => { if (S.rooms && S.rooms[S.room]) { S.me = S.rooms[S.room].me || S.me; saveS(); location.reload(); } };
+  $('#roomList').onclick = (e) => { const r = e.target.dataset.r; if (r === undefined) return; S.room = r; S.me = (S.rooms[r] || {}).me || S.me; saveS(); location.reload(); };
+  $('#nameMe').oninput = () => { if (!S.room) return; rememberRoom(); S.rooms[S.room].myName = $('#nameMe').value.trim(); saveS(); };
+  $('#nameP').oninput = () => { if (!S.room) return; rememberRoom(); S.rooms[S.room].partnerName = $('#nameP').value.trim(); saveS(); };
+  $('#newRoom').onclick = () => {
+    const who = (prompt('Mit wem willst du spielen? (Name)') || '').trim(); if (!who) return;
+    S.room = roomSlug(who) + '-' + Math.random().toString(36).slice(2, 6); S.players = '2'; S.rooms = S.rooms || {};
+    S.rooms[S.room] = { me: S.me, myName: S.rooms[S.legacyRoom]?.myName || S.me, partnerName: who, used: Date.now() }; saveS(); location.reload();
+  };
+  $('#invite').onclick = async () => {
+    if (!S.room) { toast('Erst einen Raumcode eingeben oder „Neuer Raum“ tippen'); return; }
+    rememberRoom();
+    const u = new URL(location.pathname, location.origin);
+    u.search = new URLSearchParams({ join: S.room, role: roleOther(), from: myName(), to: partnerName() }).toString();
+    const text = `Spiel mit mir die Soul-Link-Challenge! Link öffnen, Feuerrot-Datei laden, Weiterspielen: ${u}`;
+    try { if (navigator.share) { await navigator.share({ title: 'Soul-Link-Challenge', text, url: u.toString() }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(u.toString()); toast('Link kopiert, schick ihn per WhatsApp', 3000); } catch (e) { prompt('Link kopieren:', u.toString()); }
+  };
   renderStart();
 }
 async function renderStart() {
@@ -91,6 +110,10 @@ async function renderStart() {
   $('#roms').innerHTML = rows.join('');
   $('#roms').onclick = (e) => { const g = e.target.dataset.g; if (!g) return; pickFile('.gba,.nds,.zip', async (f) => { await dbPut('roms', g, new Uint8Array(await f.arrayBuffer())); toast(`${GAMES[g].name} gespeichert`); renderStart(); }); };
   $('#roomOpt').classList.toggle('hidden', S.players !== '2');
+  if (S.players === '2' && S.rooms && S.rooms[S.room] && S.rooms[S.room].me !== S.me) { S.rooms[S.room].me = S.me; saveS(); }
+  { const rs = Object.entries(S.rooms || {}).sort((a, b) => (b[1].used || 0) - (a[1].used || 0));
+    $('#roomList').innerHTML = rs.map(([r, x]) => `<button data-r="${esc(r)}" class="${r === S.room ? 'on' : ''}">${esc(x.partnerName || (x.me === 'Dennis' ? 'Justin' : 'Dennis'))}<small>${esc(r)}</small></button>`).join('');
+    $('#nameMe').value = roomInfo().myName || ''; $('#nameMe').placeholder = S.me; $('#nameP').value = roomInfo().partnerName || ''; $('#nameP').placeholder = roleOther(); }
   { const g = S.game in GAMES ? S.game : 'fr', t = snapText(g); $('#resumeInfo').innerHTML = t || 'Noch kein Sicherungspunkt in diesem Modus. Weiterspielen startet das Spiel von vorn bzw. beim letzten Speichern im Spiel.'; $('#resumeInfo').classList.remove('hidden'); }
   $('#newgame').textContent = S.players === '2' ? 'Neues Spiel (nur Zweispieler, Raum ' + (S.room || '–') + ')' : 'Neues Spiel (nur Einzelspieler)';
   $('#starthint').textContent = S.players === '2' ? 'Zweispieler: eigener Spielstand, getrennt vom Einzelspieler. Beim ersten Mal startet ein neues Spiel.' : 'Einzelspieler: eigener Spielstand, Challenge allein, Regeln wie Nuzlocke ohne Paare.';
@@ -121,7 +144,14 @@ async function ensureEmu() {
   return EMU;
 }
 // Spielstand nur des gewählten Modus löschen (Spiel-Speicher, Schnappschüsse, Friedhof, Solo-Zeit)
-const saveBase = (g) => GAMES[g].file.replace(/\.[^.]+$/, '') + (S.players === '2' ? '_zwei' : '_einzel');
+// Zweispieler: jeder Raum hat seinen eigenen Spielstand. Der erste Raum (mit Justin) behält den alten Dateinamen.
+const roomSlug = (r) => String(r || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+const saveBase = (g) => GAMES[g].file.replace(/\.[^.]+$/, '') + (S.players === '2' ? '_zwei' + (S.room && S.room !== S.legacyRoom ? '_' + roomSlug(S.room) : '') : '_einzel');
+const roleOther = () => (S.me === 'Dennis' ? 'Justin' : 'Dennis');
+const roomInfo = () => (S.rooms && S.rooms[S.room]) || {};
+const myName = () => (S.players === '2' && roomInfo().myName) || S.me;
+const partnerName = () => (S.players === '2' && roomInfo().partnerName) || roleOther();
+function rememberRoom() { if (!S.room) return; S.rooms = S.rooms || {}; S.rooms[S.room] = { ...roomInfo(), me: S.me, used: Date.now() }; saveS(); }
 // Spielrunde im Zweispieler: "Neues Spiel" bei einem setzt beide zurück (auch wenn der andere gerade offline ist)
 const roundKey = (g) => `slc_round_${g}_${S.room}`;
 const getRound = (g) => +localStorage.getItem(roundKey(g)) || 1;
@@ -137,11 +167,11 @@ async function wipeMode(g) {
 }
 async function newGame() {
   const g = S.game in GAMES ? S.game : 'fr', two = S.players === '2', modeTxt = two ? 'Zweispieler' : 'Einzelspieler';
-  if (!confirm(two ? `Neues Spiel im Zweispieler (Raum ${S.room})?\n\nEuer Zweispieler-Spielstand von ${GAMES[g].name} wird bei BEIDEN gelöscht, auch bei ${S.me === 'Dennis' ? 'Justin' : 'Dennis'}, sobald sein Handy verbunden ist. Einzelspieler bleibt unverändert.` : `Neues Spiel im ${modeTxt}?\n\nDer ${modeTxt}-Spielstand von ${GAMES[g].name} wird gelöscht. Der andere Modus bleibt unverändert.`)) return;
+  if (!confirm(two ? `Neues Spiel im Zweispieler (Raum ${S.room})?\n\nEuer Zweispieler-Spielstand von ${GAMES[g].name} wird bei BEIDEN gelöscht, auch bei ${partnerName()}, sobald dessen Handy verbunden ist. Einzelspieler bleibt unverändert.` : `Neues Spiel im ${modeTxt}?\n\nDer ${modeTxt}-Spielstand von ${GAMES[g].name} wird gelöscht. Der andere Modus bleibt unverändert.`)) return;
   try {
     const n = await wipeMode(g);
     if (two) { localStorage.setItem(roundKey(g), String(Date.now())); localStorage.setItem('slc_round_announce', '1'); }
-    toast(two ? `Neues Spiel bereit. ${S.me === 'Dennis' ? 'Justin' : 'Dennis'} wird beim Verbinden automatisch mit zurückgesetzt. Jetzt „Weiterspielen“.` : `Neues Spiel bereit (${n} Dateien gelöscht). Jetzt „Weiterspielen“.`, 5000); renderStart();
+    toast(two ? `Neues Spiel bereit. ${partnerName()} wird beim Verbinden automatisch mit zurückgesetzt. Jetzt „Weiterspielen“.` : `Neues Spiel bereit (${n} Dateien gelöscht). Jetzt „Weiterspielen“.`, 5000); renderStart();
   } catch (e) { toast('Löschen ging nicht: ' + e.message, 5000); }
 }
 function initRoundNet() {
@@ -161,11 +191,12 @@ function initRoundNet() {
 async function startGame() {
   const g = S.game in GAMES ? S.game : 'fr';
   show('game');
-  $('#myName').textContent = S.me; $('#pName').textContent = S.me === 'Dennis' ? 'Justin' : 'Dennis';
+  if (S.players === '2') rememberRoom();
+  $('#myName').textContent = myName(); $('#pName').textContent = partnerName();
   $('#pwait').textContent = S.players === '2' ? 'Warte auf ' + $('#pName').textContent + ' …' : 'Einzelspieler';
   initChat({ me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', demo: DEMO, peerHost: qs.get('broker') });
   if (S.players === '2' && !DEMO) { initSolo(); initCoop(); initRoundNet(); initLive(); }
-  initSoul({ game: g, me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast, epoch: () => (S.players === '2' ? getRound(g) : 1) });
+  initSoul({ game: g, me: myName(), partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast, epoch: () => (S.players === '2' ? getRound(g) : 1) });
   if (DEMO) return startDemo();
   if (GAMES[g].sys === 'nds') { toast('DS-Emulator kommt noch'); return; }
   const rom = await dbGet('roms', g);
@@ -649,7 +680,7 @@ async function backupSave() {
     if (h === lastSaveHash) return;
     const first = !lastSaveHash; lastSaveHash = h;
     if (!first) await setResumePoint(); // im Spiel gespeichert -> dort geht es beim nächsten Öffnen weiter
-    await dbPut('backup', running + (S.players === '2' ? '_zwei' : '_einzel') + ':' + (Math.floor(Date.now() / 20000) % 5), { t: Date.now(), data: s.slice() }); // 5 rotierende Kopien
+    await dbPut('backup', saveBase(running) + ':' + (Math.floor(Date.now() / 20000) % 5), { t: Date.now(), data: s.slice() }); // 5 rotierende Kopien
   } catch (e) { }
 }
 function exportSave() {
@@ -969,5 +1000,14 @@ function startDemo() {
   initStart(); bindButtons(); bindUi();
   $('#menu [data-act=speed]').textContent = 'Tempo: x' + String(S.speed).replace('.', ',');
   applyMute();
+  if (qs.get('join')) {
+    const r = qs.get('join').slice(0, 40), role = qs.get('role') === 'Dennis' ? 'Dennis' : 'Justin';
+    if (S.legacyRoom === undefined) S.legacyRoom = S.room || '';
+    if (S.room && S.rooms && !S.rooms[S.room]) S.rooms[S.room] = { me: S.me, used: Date.now() - 1 };
+    S.rooms = S.rooms || {}; S.players = '2'; S.room = r; S.me = role;
+    S.rooms[r] = { ...(S.rooms[r] || {}), me: role, myName: (qs.get('to') || '').slice(0, 20), partnerName: (qs.get('from') || '').slice(0, 20), used: Date.now() };
+    saveS(); history.replaceState(null, '', location.pathname); initStart();
+    toast(`Raum von ${S.rooms[r].partnerName || 'deinem Partner'} übernommen. Feuerrot-Datei laden, dann Weiterspielen.`, 6000);
+  }
   if (qs.has('play')) startGame();
 })();

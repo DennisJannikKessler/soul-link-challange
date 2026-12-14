@@ -29,7 +29,7 @@
   }
 })();
 </script>
-<script src="mqtt.min.js?v=32"></script>
+<script src="mqtt.min.js?v=33"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -38,7 +38,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Soul-Link-Challenge</title>
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=33">
 </head>
 <body data-skin="lila">
 
@@ -60,12 +60,15 @@
       <div class="seg" data-key="mode"><button data-v="soft" class="on">Soft</button><button data-v="extrem">Extrem</button></div>
     </div>
     <div class="opt">
-      <label>Ich bin</label>
-      <div class="seg" data-key="me"><button data-v="Dennis" class="on">Dennis</button><button data-v="Justin">Justin</button></div>
+      <label>Meine Rolle im Spiel</label>
+      <div class="seg" data-key="me"><button data-v="Dennis" class="on">Dennis (Bisasam)</button><button data-v="Justin">Justin (Tanhel)</button></div>
     </div>
     <div class="opt" id="roomOpt">
-      <label>Raumcode (bei euch beiden gleich, für Chat und Partnerbild)</label>
-      <input id="room" class="txt" maxlength="24" placeholder="z. B. kessler-brueder" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label>Raum (jeder Raum = eigener Spielstand mit diesem Partner)</label>
+      <input id="room" class="txt" maxlength="40" placeholder="z. B. kessler-brueder" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="roomlist" id="roomList"></div>
+      <div class="names"><input id="nameMe" class="txt" maxlength="20" placeholder="Dein Name"><input id="nameP" class="txt" maxlength="20" placeholder="Name Partner"></div>
+      <div class="roombtns"><button id="newRoom" type="button">+ Neuer Raum mit Freund</button><button id="invite" type="button">Einladungslink teilen</button></div>
     </div>
     <div class="opt">
       <label>Farbe</label>
@@ -76,7 +79,7 @@
     <button id="play" class="big">Weiterspielen</button>
     <button id="newgame" class="newgame">Neues Spiel (nur Einzelspieler)</button>
     <p class="hint" id="starthint"></p>
-    <p class="hint" style="opacity:.5;text-align:center">App-Version 32</p>
+    <p class="hint" style="opacity:.5;text-align:center">App-Version 33</p>
   </div>
 </section>
 
@@ -159,6 +162,6 @@
   </div>
 </section>
 <input type="file" id="file" class="hidden">
-<script type="module" src="app.js?v=32"></script>
+<script type="module" src="app.js?v=33"></script>
 </body>
 </html>
