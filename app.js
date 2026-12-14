@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=30';
-import { STORY } from './story.js?v=30';
-import { startRec, stopRec, isRecording } from './rec.js?v=30';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=30';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=31';
+import { STORY } from './story.js?v=31';
+import { startRec, stopRec, isRecording } from './rec.js?v=31';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=31';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -330,7 +330,8 @@ function initSeedNet() {
   });
 }
 // 16-Bit-Wert in den Spiel-RAM schreiben: Schnappschuss machen, Wert ändern, Schnappschuss laden
-async function pokeRam16(addr, val) {
+async function pokeRam16(addr, val) { return pokeRam([[addr, val]]); }
+async function pokeRam(list) {
   const emu = EMU, p = emu.filePaths();
   try { emu.pauseGame(); } catch (e) { }
   try {
@@ -338,8 +339,7 @@ async function pokeRam16(addr, val) {
     const name = (emu.gameName || '').split('/').pop().replace(/\.[^.]+$/, '') + '.ss9', path = p.saveStatePath + '/' + name;
     const st = emu.FS.readFile(path);
     if (st[0] === 0x89) return false; // PNG-Format wird hier nicht erwartet (Flags 0)
-    const off = addr >= 0x03000000 ? 0x19000 + (addr - 0x03000000) : 0x21000 + (addr - 0x02000000);
-    st[off] = val & 255; st[off + 1] = val >> 8;
+    for (const [addr, val] of list) { const off = addr >= 0x03000000 ? 0x19000 + (addr - 0x03000000) : 0x21000 + (addr - 0x02000000); st[off] = val & 255; st[off + 1] = val >> 8; }
     emu.FS.writeFile(path, st);
     return !!emu.loadStateSlot(9, 0);
   } finally { try { emu.resumeGame(); } catch (e) { } }
@@ -380,6 +380,7 @@ async function poll() {
     trackRoutes(LAST); LAST.routes = getRoutes();
     checkDeaths(LAST, (sp) => (DEX.dex[sp] || {}).n || '?', (sp) => (DEX.dex[sp] || {}).d || 0);
     guardDead(LAST); guardSolo(LAST);
+    await enforceDead(LAST, y);
     if (S.players === '2') shareState(LAST);
     renderTeams();
   } catch (e) { console.warn('poll', e); }
@@ -410,6 +411,14 @@ function trackRoutes(last) {
   const R = getRoutes(); let ch = false;
   for (const k of Object.keys(R)) { let ok = false; for (let i = 0; i < 112 && !ok; i++) if ((last.routeBits[i >> 4] & (1 << (i & 15))) && metName(running, 88 + i) === k) ok = true; if (!ok) { delete R[k]; ch = true; } }
   if (ch) localStorage.setItem(routesKey(), JSON.stringify(R));
+}
+// Tote und Pokémon ohne Partner im Team bekommen außerhalb von Kämpfen 0 KP: so kann das Spiel sie nicht mehr in einen Kampf schicken.
+// Nach dem Pokémon-Center setzt die App sie gleich wieder auf 0.
+async function enforceDead(last, y) {
+  if (last.inBattle) return;
+  const w = [];
+  last.party.forEach((m, i) => { if (m && m.hp > 0 && (isDeadMet(pairKey(m)) || unpaired(m))) w.push([y.gPlayerParty + i * 100 + 0x56, 0]); });
+  if (w.length && await pokeRam(w)) toast('☠ Totes Pokémon im Team auf 0 KP gesetzt, es kann nicht mehr kämpfen. Leg es in die Friedhof-Box.', 3500);
 }
 // Soul Link: Hat der Partner auf dem Fangort meines Pokémon nichts gefangen, hat es keinen Partner und darf nicht kämpfen
 function unpaired(m) {
