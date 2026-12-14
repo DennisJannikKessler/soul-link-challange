@@ -280,3 +280,5 @@ details summary{font-weight:800;font-size:13.5px;padding:4px 0;cursor:pointer}
 .fold .round{padding:4px 6px;min-width:56px}
 /* ganze Bildschirmhöhe nutzen (iPhone Home-Bildschirm-App) */
 @supports (height:100lvh){#game,#start{bottom:auto;height:100lvh}}
+
+.toast{bottom:auto;top:40%}

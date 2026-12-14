@@ -2,8 +2,9 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<script>window.coi = { coepCredentialless: () => false, quiet: true }; // Safari kann nur require-corp</script>
 <script src="coi-serviceworker.js"></script>
-<script src="peerjs.min.js?v=4"></script>
+<script src="peerjs.min.js?v=5"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -12,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Soul-Link-Challenge</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body data-skin="lila">
 
@@ -125,6 +126,6 @@
   </div>
 </section>
 <input type="file" id="file" class="hidden">
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

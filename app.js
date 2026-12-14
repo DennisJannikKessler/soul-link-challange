@@ -1,7 +1,7 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat } from './chat.js?v=4';
-import { STORY } from './story.js?v=4';
-import { startRec, stopRec, isRecording } from './rec.js?v=4';
+import { initChat } from './chat.js?v=5';
+import { STORY } from './story.js?v=5';
+import { startRec, stopRec, isRecording } from './rec.js?v=5';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -103,7 +103,12 @@ function toast(t, ms = 2200) { const el = $('#toast'); el.textContent = t; el.cl
 let EMU = null, running = null;
 async function ensureEmu() {
   if (EMU) return EMU;
-  if (!self.crossOriginIsolated) throw new Error('Seite ist nicht isoliert (Server-Einstellung). Bitte neu laden.');
+  if (!self.crossOriginIsolated) {
+    // einmal automatisch neu laden (Service Worker übernimmt dann), erst danach Fehlermeldung
+    if (!sessionStorage.getItem('slc_iso_retry')) { sessionStorage.setItem('slc_iso_retry', '1'); location.replace(location.pathname + '?play'); await new Promise(() => { }); }
+    throw new Error('Spiel konnte nicht starten. Bitte App schließen und neu öffnen.');
+  }
+  sessionStorage.removeItem('slc_iso_retry');
   const mGBA = (await import('./mgba.wrapper.js')).default;
   EMU = await mGBA({ canvas: $('#canvas') }); window.EMU = EMU;
   await EMU.FSInit();
@@ -552,7 +557,7 @@ function bindUi() {
     if (a === 'export') exportSave();
     if (a === 'import') pickFile('.sav', (f) => EMU && EMU.uploadSaveOrSaveState(f, () => { toast('Importiert, Spiel startet neu'); EMU.quickReload(); }));
     if (a === 'skin') { const k = Object.keys(SKINS), n = k[(k.indexOf(S.skin) + 1) % k.length]; S.skin = n; saveS(); document.body.dataset.skin = n; }
-    if (a === 'home') { await backupSave(); location.reload(); }
+    if (a === 'home') { await backupSave(); location.replace(location.pathname); }
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) backupSave(); });
 }
