@@ -1,6 +1,6 @@
 // Soul-Link im Zweispieler: Teams austauschen, Tod erkennen, Paar beim Partner mit-töten, Friedhof.
 // Paar = gleicher Fangort (Met-Location-Byte). Daten laufen über die Chat-Verbindung (chat.js).
-import { netSend, onNet } from './chat.js?v=16';
+import { netSend, onNet } from './chat.js?v=17';
 
 const FR_MET = { 88: 'Alabastia', 89: 'Vertania City', 90: 'Marmoria City', 91: 'Azuria City', 92: 'Lavandia', 93: 'Orania City', 94: 'Prismania City', 95: 'Fuchsania City', 96: 'Zinnoberinsel', 97: 'Indigo-Plateau', 98: 'Saffronia City', 99: 'Route 4', 100: 'Route 10' };
 for (let r = 1; r <= 25; r++) FR_MET[100 + r] = 'Route ' + r;
@@ -11,7 +11,13 @@ let G = null; // { key, game, me, partner, mode, dead: { [met]: {...} }, onChang
 export function initSoul({ game, me, partner, room, mode, onChange, toast }) {
   const key = `slc_dead_${game}_${room ? 'zwei_' + room : 'einzel'}`;
   G = { key, game, me, partner, mode, room, onChange, toast, dead: JSON.parse(localStorage.getItem(key) || '{}'), lastSent: '' };
-  onNet('state', (d) => { G.partnerState = d; G.onChange && G.onChange(); });
+  G.pkey = `slc_pstate_${game}_${room ? 'zwei_' + room : 'einzel'}`;
+  try { G.partnerState = JSON.parse(localStorage.getItem(G.pkey) || 'null'); } catch (e) { }
+  onNet('state', (d) => {
+    const ts = d._old ? (d._ts || 0) : Date.now();
+    if (d._old && G.partnerState && (G.partnerState.ts || 0) >= ts) return; // gespeicherter Stand ist älter
+    G.partnerState = { ...d, ts }; localStorage.setItem(G.pkey, JSON.stringify(G.partnerState)); G.onChange && G.onChange();
+  });
   onNet('death', (d) => { markDead(d.met, d.mon, d.by, true); bigAlert(d); });
   onNet('hello', () => { G.lastSent = ''; sendDeadList(); });
   onNet('deadlist', (d) => { let ch = false; for (const [met, x] of Object.entries(d.dead || {})) if (!G.dead[met]) { G.dead[met] = x; ch = true; } if (ch) { store(); G.onChange && G.onChange(); } });
@@ -32,7 +38,7 @@ export function shareState(last, nameOf) {
   const party = last.party.map((m) => m && { species: m.species, level: m.level, hp: m.hp, maxhp: m.maxhp, met: m.met, pid: m.pid, special: m.special, sonder: m.sonder });
   const msg = { t: 'state', party, loc: last.loc, badges: last.badges, inBattle: last.inBattle };
   const sig = JSON.stringify(msg);
-  if (sig !== G.lastSent) { G.lastSent = sig; netSend(msg); }
+  if (sig !== G.lastSent || Date.now() - (G.lastSentAt || 0) > 60000) { G.lastSent = sig; G.lastSentAt = Date.now(); netSend(msg); }
 }
 
 // Nach Kampfende: Pokémon mit 0 KP sind tot (außer unsterbliche Starter)

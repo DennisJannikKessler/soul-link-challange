@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=16';
-import { STORY } from './story.js?v=16';
-import { startRec, stopRec, isRecording } from './rec.js?v=16';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=16';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=17';
+import { STORY } from './story.js?v=17';
+import { startRec, stopRec, isRecording } from './rec.js?v=17';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=17';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -132,6 +132,7 @@ async function newGame() {
     localStorage.removeItem(`slc_dead_${g}_${S.players === '2' ? 'zwei_' + S.room : 'einzel'}`);
     if (S.players === '2') localStorage.removeItem('slc_solo_' + S.room);
     localStorage.removeItem(seedKey(g));
+    localStorage.removeItem(`slc_pstate_${g}_${S.players === '2' ? 'zwei_' + S.room : 'einzel'}`);
     toast(`Neues Spiel bereit (${n} Dateien gelöscht). Jetzt „Weiterspielen“.`, 4000);
   } catch (e) { toast('Löschen ging nicht: ' + e.message, 5000); }
 }
@@ -157,13 +158,28 @@ async function startGame() {
     emu.FS.writeFile(path, rom);
     if (!emu.loadGame(path)) throw new Error('Spiel konnte nicht starten');
     running = g;
+    // Nach "Bild neu laden": genau dort weiter, wo man war
+    if (sessionStorage.getItem('slc_resume8')) { sessionStorage.removeItem('slc_resume8'); setTimeout(() => { try { EMU.loadStateSlot(8, 0); } catch (e) { } }, 300); }
     // iPhone: Emulator-Canvas behält feste Pixelgröße, sonst zeichnet er nur in eine Ecke
     const cv = $('#canvas'), cw = cv.width, ch = cv.height;
+    watchCanvas(cv);
     setInterval(() => { if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } }, 500);
     applySpeed();
     setInterval(poll, 2000);
     setInterval(backupSave, 10000);
   } catch (e) { toast(e.message, 5000); }
+}
+// iPhone wirft das Spielbild (WebGL) manchmal weg, z.B. nach App-Wechsel. Dann: Zwischenstand merken und Seite neu laden.
+async function refreshKeepState() {
+  if (!EMU) { location.reload(); return; }
+  try { EMU.saveStateSlot(8, 0); await EMU.FSSync(); sessionStorage.setItem('slc_resume8', '1'); } catch (e) { }
+  location.replace(location.pathname + '?play');
+}
+function watchCanvas(cv) {
+  cv.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    showBlock('🖥', '<b>Das Spielbild ist weg.</b><br>Das passiert auf dem iPhone manchmal nach einem App-Wechsel. Neu laden, du machst genau dort weiter, wo du warst.', [['Neu laden', () => refreshKeepState()]]);
+  });
 }
 function applySpeed() { try { EMU.setCoreSettings({ autoSaveStateEnable: true, restoreAutoSaveStateOnLoad: true, autoSaveStateTimerIntervalSeconds: 86400 }); } catch (e) { } try { EMU.setCoreSettings({ baseFpsTarget: Math.round(60 * S.speed) }); } catch (e) { try { EMU.setFastForwardMultiplier(Math.round(S.speed)); } catch (e2) { } } }
 function show(id) { $('#start').classList.toggle('hidden', id !== 'start'); $('#game').classList.toggle('hidden', id !== 'game'); requestAnimationFrame(fitPads); setTimeout(fitPads, 400); }
@@ -457,13 +473,18 @@ function alignPairs(mine, theirs) {
   theirs.forEach((t, k) => { if (t && !used.has(k)) { const f = out.findIndex((x, i) => !x && !mine[i]); const g = f >= 0 ? f : out.findIndex((x) => !x); if (g >= 0) out[g] = t; } });
   return out;
 }
+function standTime(ts) {
+  const d = new Date(ts), t = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' }) + ' ' + t;
+}
 function renderTeams() {
   if (!LAST) return;
   renderCap();
   if (S.players === '2' && partnerState()) PARTNER = partnerState();
   if (PARTNER) {
     $('#pTeam').innerHTML = alignPairs(LAST.party, PARTNER.party).map((m, i) => monEl(m, 'p' + i)).join('');
-    $('#pLoc').textContent = `${PARTNER.loc} · ${PARTNER.badges} Orden`;
+    const old = S.players === '2' && !isConnected() && PARTNER.ts;
+    $('#pLoc').textContent = `${PARTNER.loc} · ${PARTNER.badges} Orden` + (old ? ' · Stand ' + standTime(PARTNER.ts) : '');
   }
   $('#myTeam').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => monEl(LAST.party[i], i)).join('');
   $('#myLoc').textContent = `${LAST.loc} · ${LAST.badges} Orden`;
@@ -741,6 +762,7 @@ function bindUi() {
   $('#menu').onclick = async (e) => {
     const a = e.target.dataset.act; if (!a) return; $('#menu').classList.add('hidden');
     if (a === 'qsave') { if (EMU) { EMU.saveStateSlot(1, 0); const both = coop() && netSend({ t: 'jqsave' }); toast(both ? 'Schnell gespeichert, beide Spiele' : 'Schnell gespeichert'); } else toast('Noch kein Spiel geladen'); }
+    if (a === 'refresh') refreshKeepState();
     if (a === 'qload') { if (!EMU) toast('Noch kein Spiel geladen'); else if (coop()) { netSend({ t: 'jqload_req' }); toast(`Frage ${$('#pName').textContent}, ob ihr beide zurückladet …`, 4000); } else { const ok = EMU.loadStateSlot(1, 0); toast(ok === false ? 'Noch kein Schnellspeicher' : 'Schnell geladen'); } }
     if (a === 'speed') { const L = [2.5, 1, 1.5, 2, 3, 4]; S.speed = L[(L.indexOf(S.speed) + 1) % L.length]; saveS(); if (EMU) applySpeed(); $('#menu [data-act=speed]').textContent = 'Tempo: x' + String(S.speed).replace('.', ','); toast('Tempo x' + String(S.speed).replace('.', ',')); }
     if (a === 'export') exportSave();

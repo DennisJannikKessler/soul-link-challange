@@ -11,7 +11,13 @@ const HANDLERS = {};
 export function onNet(type, fn) { (HANDLERS[type] = HANDLERS[type] || []).push(fn); }
 function emit(type, d) { for (const fn of HANDLERS[type] || []) { try { fn(d); } catch (e) { console.warn(e); } } }
 export const isConnected = () => !!(C && C.conn && C.conn.open);
-export function netSend(obj) { try { if (C && C.conn && C.conn.open) { C.conn.send(obj); return true; } } catch (e) { } return false; }
+export function netSend(obj) {
+  try {
+    if (C && C.conn && C.conn.open) { C.conn.send(obj); return true; }
+    if (C && C.conn && (obj.t === 'state' || obj.t === 'deadlist')) C.conn.send(obj); // Stand trotzdem auf dem Server ablegen
+  } catch (e) { }
+  return false;
+}
 
 export function initChat({ me, partner, room, demo, peerHost }) {
   if (C) return;
@@ -153,7 +159,14 @@ function beep() {
 // ---------- Verbindung ----------
 // Über einen öffentlichen MQTT-Vermittlungsserver (WebSocket, klappt auch im Mobilfunk/5G).
 // Alles wird mit einem Schlüssel aus dem Raumcode verschlüsselt (AES-GCM), der Server sieht nur Datensalat.
-const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+// Alle Server gleichzeitig: Nachrichten gehen über jeden verbundenen Server, doppelte werden aussortiert.
+// So treffen sich beide Handys, auch wenn ein Server im Netz des einen gesperrt ist.
+const BROKERS = [
+  { url: 'wss://broker.hivemq.com:8884/mqtt' },
+  { url: 'wss://broker.emqx.io:8084/mqtt' },
+  { url: 'wss://public.cloud.shiftr.io', username: 'public', password: 'public' }, // Port 443
+  { url: 'wss://test.mosquitto.org:8081/mqtt' },
+];
 function slug(s) { return s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'raum'; }
 async function roomCrypto(room) {
   const enc = new TextEncoder(), raw = enc.encode('slc-raum:' + slug(room));
@@ -175,41 +188,57 @@ async function open_(key, buf) {
 async function connect(brokerOverride) {
   if (!window.mqtt) { status('Verbindungs-Baustein fehlt'); return; }
   status('verbinde …');
-  const { topic, key } = await roomCrypto(C.room);
-  const me = slug(C.me), clientId = 'slc-' + me + '-' + Math.random().toString(36).slice(2, 8);
-  const servers = brokerOverride ? [brokerOverride] : BROKERS;
-  let bi = 0, client = null;
-  // "Verbindung" zum Partner = Partner hat sich in den letzten 20 s gemeldet
-  const conn = C.conn = { open: false, send: (obj) => { if (!client || !client.connected) return; seal(key, { ...obj, _from: me }).then((b) => client.publish(topic, b, { qos: 1 })).catch(() => { }); } };
+  let topic, key;
+  try { ({ topic, key } = await roomCrypto(C.room)); } catch (e) { status('Fehler Verschlüsselung: ' + e.message); return; }
+  const me = slug(C.me), rtopic = topic + '/r/' + me; // r = zuletzt bekannter Stand (bleibt auf dem Server liegen)
+  const servers = brokerOverride ? [{ url: brokerOverride }] : BROKERS;
+  const seen = new Set(), seenQ = [];
+  const clients = servers.map(() => null);
+  const upCount = () => clients.filter((c) => c && c.connected).length;
+  const serverStatus = () => { const n = upCount(); return n ? `Server ok (${n}/${servers.length})` : 'verbinde …'; };
+  const conn = C.conn = {
+    open: false,
+    send: (obj) => {
+      const retain = obj.t === 'state' || obj.t === 'deadlist';
+      seal(key, { ...obj, _from: me, _id: Math.random().toString(36).slice(2, 10), _ts: Date.now() }).then((b) => {
+        for (const c of clients) if (c && c.connected) { c.publish(topic, b, { qos: 1 }); if (retain) c.publish(rtopic + '/' + obj.t, b, { qos: 1, retain: true }); }
+      }).catch(() => { });
+    },
+  };
   const goOnline = () => { if (conn.open) return; conn.open = true; status('verbunden ✓'); flush(); emit('hello'); emit('online'); };
-  const goOffline = () => { if (!conn.open) return; conn.open = false; status('Server ok, warte auf ' + C.partner + ' …'); emit('offline'); };
-  const start = () => {
-    const url = servers[bi % servers.length];
-    client = window.mqtt.connect(url, { clientId, clean: true, keepalive: 30, reconnectPeriod: 0, connectTimeout: 8000 });
-    client.on('connect', () => {
-      status(conn.open ? 'verbunden ✓' : 'Server ok, warte auf ' + C.partner + ' …');
-      client.subscribe(topic, { qos: 1 });
-      conn.sendRaw = (o) => conn.send(o);
-      seal(key, { t: 'hello', _from: me }).then((b) => client.publish(topic, b, { qos: 1 }));
+  const goOffline = () => { if (!conn.open) return; conn.open = false; status(serverStatus() + ', warte auf ' + C.partner + ' …'); emit('offline'); };
+  const start = (i) => {
+    if (clients[i] && !clients[i]._retry) return;
+    const srv = servers[i], clientId = 'slc-' + me + '-' + Math.random().toString(36).slice(2, 8);
+    let c; try { c = window.mqtt.connect(srv.url, { clientId, clean: true, keepalive: 30, reconnectPeriod: 0, connectTimeout: 8000, username: srv.username, password: srv.password }); } catch (e) { setTimeout(() => start(i), 15000); return; }
+    clients[i] = c;
+    const retry = () => { if (c._retry) return; c._retry = true; try { c.end(true); } catch (e) { } if (clients[i] === c) clients[i] = null; if (!conn.open) status(serverStatus()); setTimeout(() => start(i), 5000 + Math.random() * 3000); };
+    const wd = setTimeout(() => { if (!c.connected) retry(); }, 12000); // falls gar nichts zurückkommt
+    c.on('connect', () => {
+      clearTimeout(wd);
+      if (!conn.open) status(serverStatus() + ', warte auf ' + C.partner + ' …');
+      c.subscribe([topic, topic + '/r/#'], { qos: 1 });
+      seal(key, { t: 'hello', _from: me, _id: Math.random().toString(36).slice(2, 10), _ts: Date.now() }).then((b) => c.publish(topic, b, { qos: 1 }));
     });
-    client.on('message', async (t, payload) => {
+    c.on('message', async (t, payload, packet) => {
       let d; try { d = await open_(key, payload); } catch (e) { return; } // fremde/kaputte Nachricht
       if (!d || d._from === me) return;
+      if (d._id) { if (seen.has(d._id)) return; seen.add(d._id); seenQ.push(d._id); if (seenQ.length > 500) seen.delete(seenQ.shift()); }
+      if (packet && packet.retain) { d._old = true; receive(d); return; } // gespeicherter Stand, Partner muss nicht online sein
       C.lastSeen = Date.now();
       const wasOpen = conn.open; goOnline();
       if (d.t === 'hello' && wasOpen) { emit('hello'); }
-      if (d.t === 'hello') { seal(key, { t: 'ping', _from: me }).then((b) => client.publish(topic, b, { qos: 1 })); return; }
+      if (d.t === 'hello') { conn.send({ t: 'ping' }); return; }
       receive(d);
     });
-    const retry = () => { if (client._retry) return; client._retry = true; try { client.end(true); } catch (e) { } bi++; status('Verbindung weg, neuer Versuch …'); setTimeout(start, 3000); };
-    client.on('error', retry); client.on('close', retry); client.on('offline', retry);
+    c.on('error', retry); c.on('close', retry); c.on('offline', retry);
   };
-  start();
+  servers.forEach((_, i) => start(i));
   setInterval(() => { // Lebenszeichen alle 5 s, nach 20 s Stille gilt der Partner als offline
-    if (client && client.connected) conn.send({ t: 'ping' });
+    if (upCount()) conn.send({ t: 'ping' });
     if (conn.open && Date.now() - (C.lastSeen || 0) > 20000) goOffline();
   }, 5000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && client && !client.connected) { client._retry = false; try { client.end(true); } catch (e) { } start(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; clients.forEach((c, i) => { if (!c || !c.connected) { if (c) { c._retry = true; try { c.end(true); } catch (e) { } } start(i); } }); });
 }
 
 // ---------- Demo für Vorschaubilder ----------
