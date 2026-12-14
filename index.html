@@ -4,7 +4,30 @@
 <meta charset="utf-8">
 <script>window.coi = { coepCredentialless: () => false, quiet: true }; // Safari kann nur require-corp</script>
 <script src="coi-serviceworker.js"></script>
-<script src="mqtt.min.js?v=20"></script>
+<script>
+// iPhone: mGBA rechnet die Bildfläche manchmal falsch aus (Bild nur halb breit). Das Endbild wird deshalb immer
+// auf die ganze Leinwand gezeichnet (die Leinwand hat schon das richtige Seitenverhältnis 3:2).
+(function () {
+  for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+    if (!C) continue; const P = C.prototype, bind = P.bindFramebuffer, vp = P.viewport;
+    P.bindFramebuffer = function (t, fb) { if (t === this.FRAMEBUFFER || t === this.DRAW_FRAMEBUFFER) this._slcFB = fb; return bind.call(this, t, fb); };
+    P.viewport = function (x, y, w, h) { this._slcVP = [x, y, w, h]; return vp.call(this, x, y, w, h); };
+    for (const name of ['drawArrays', 'drawElements']) {
+      const orig = P[name];
+      P[name] = function () {
+        const c = this.canvas;
+        if (!this._slcFB && c && c.id === 'canvas' && window.SLC_VPFIX !== false) {
+          window.SLC_VP = this._slcVP; vp.call(this, 0, 0, this.drawingBufferWidth, this.drawingBufferHeight);
+          const sc = this.isEnabled(this.SCISSOR_TEST); if (sc) this.disable(this.SCISSOR_TEST);
+          const r = orig.apply(this, arguments); if (sc) this.enable(this.SCISSOR_TEST); if (this._slcVP) vp.apply(this, this._slcVP); return r;
+        }
+        return orig.apply(this, arguments);
+      };
+    }
+  }
+})();
+</script>
+<script src="mqtt.min.js?v=22"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,7 +36,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Soul-Link-Challenge</title>
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body data-skin="lila">
 
@@ -47,10 +70,11 @@
       <div class="skins" id="skins"></div>
     </div>
     <div class="roms" id="roms"></div>
+    <div id="resumeInfo" class="resumeinfo hidden"></div>
     <button id="play" class="big">Weiterspielen</button>
     <button id="newgame" class="newgame">Neues Spiel (nur Einzelspieler)</button>
     <p class="hint" id="starthint"></p>
-    <p class="hint" style="opacity:.5;text-align:center">App-Version 20</p>
+    <p class="hint" style="opacity:.5;text-align:center">App-Version 22</p>
   </div>
 </section>
 
@@ -132,6 +156,6 @@
   </div>
 </section>
 <input type="file" id="file" class="hidden">
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=22"></script>
 </body>
 </html>

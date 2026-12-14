@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=20';
-import { STORY } from './story.js?v=20';
-import { startRec, stopRec, isRecording } from './rec.js?v=20';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=20';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=22';
+import { STORY } from './story.js?v=22';
+import { startRec, stopRec, isRecording } from './rec.js?v=22';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=22';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -91,6 +91,7 @@ async function renderStart() {
   $('#roms').innerHTML = rows.join('');
   $('#roms').onclick = (e) => { const g = e.target.dataset.g; if (!g) return; pickFile('.gba,.nds,.zip', async (f) => { await dbPut('roms', g, new Uint8Array(await f.arrayBuffer())); toast(`${GAMES[g].name} gespeichert`); renderStart(); }); };
   $('#roomOpt').classList.toggle('hidden', S.players !== '2');
+  { const g = S.game in GAMES ? S.game : 'fr', t = snapText(g); $('#resumeInfo').innerHTML = t || 'Noch kein Sicherungspunkt in diesem Modus. Weiterspielen startet das Spiel von vorn bzw. beim letzten Speichern im Spiel.'; $('#resumeInfo').classList.remove('hidden'); }
   $('#newgame').textContent = S.players === '2' ? 'Neues Spiel (nur Zweispieler, Raum ' + (S.room || '–') + ')' : 'Neues Spiel (nur Einzelspieler)';
   $('#starthint').textContent = S.players === '2' ? 'Zweispieler: eigener Spielstand, getrennt vom Einzelspieler. Beim ersten Mal startet ein neues Spiel.' : 'Einzelspieler: eigener Spielstand, Challenge allein, Regeln wie Nuzlocke ohne Paare.';
 }
@@ -132,8 +133,9 @@ async function newGame() {
     localStorage.removeItem(`slc_dead_${g}_${S.players === '2' ? 'zwei_' + S.room : 'einzel'}`);
     if (S.players === '2') localStorage.removeItem('slc_solo_' + S.room);
     localStorage.removeItem(seedKey(g));
+    localStorage.removeItem(snapKey(g, 'resume')); localStorage.removeItem(snapKey(g, 'quick'));
     localStorage.removeItem(`slc_pstate_${g}_${S.players === '2' ? 'zwei_' + S.room : 'einzel'}`);
-    toast(`Neues Spiel bereit (${n} Dateien gelöscht). Jetzt „Weiterspielen“.`, 4000);
+    toast(`Neues Spiel bereit (${n} Dateien gelöscht). Jetzt „Weiterspielen“.`, 4000); renderStart();
   } catch (e) { toast('Löschen ging nicht: ' + e.message, 5000); }
 }
 async function startGame() {
@@ -185,7 +187,7 @@ function techInfo() {
     'Verbindung: ' + (($('#chatStat') || {}).textContent || '(leer)'),
     'Bild: ' + cv.width + 'x' + cv.height + ' · Start ' + (CVINFO.start || []).join('x') + ' · GL ' + (gl ? gl.drawingBufferWidth + 'x' + gl.drawingBufferHeight : '-'),
     'Anzeige: ' + cv.clientWidth + 'x' + cv.clientHeight + ' · DPR ' + devicePixelRatio + ' · Fenster ' + innerWidth + 'x' + innerHeight,
-    'Korrekturen: ' + CVINFO.resets + ' (' + [...CVINFO.seen].join(', ') + ')',
+    'mGBA-Fläche: ' + (window.SLC_VP || []).join(',') + ' · Korrekturen: ' + CVINFO.resets + ' (' + [...CVINFO.seen].join(', ') + ')',
   ];
   showBlock('🔧', lines.map(esc).join('<br>') + '<br><br>Mach davon bitte einen Screenshot.', [['OK', () => $('#blockBox').classList.add('hidden')]]);
 }
@@ -372,7 +374,7 @@ const coop = () => S.players === '2' && isConnected();
 function initCoop() {
   const partner = () => $('#pName').textContent;
   onNet('jsave', async () => { if (!EMU) return; await setResumePoint(); await backupSave(); toast(`${partner()} hat gesichert, dein Spiel wurde mitgesichert`, 3000); });
-  onNet('jqsave', () => { if (!EMU) return; EMU.saveStateSlot(1, 0); toast(`${partner()} hat schnellgespeichert, dein Spiel auch`, 3000); });
+  onNet('jqsave', () => { if (!EMU) return; EMU.saveStateSlot(1, 0); snap('quick'); toast(`${partner()} hat schnellgespeichert, dein Spiel auch`, 3000); });
   onNet('jqload_req', () => {
     if (!EMU) return;
     try { EMU.pauseGame(); } catch (e) { }
@@ -509,7 +511,21 @@ function renderTeams() {
 // ---------- Spielstand: Kopie + Export ----------
 let lastSaveHash = '';
 // Fortsetzungspunkt (wo die App beim Öffnen weitermacht): nur bei Sichern-Knopf, Speichern im Spiel und neuem Orden
-async function setResumePoint() { if (!EMU) return false; try { const ok = EMU.forceAutoSaveState(); await EMU.FSSync(); return ok !== false; } catch (e) { return false; } }
+async function setResumePoint() { if (!EMU) return false; try { const ok = EMU.forceAutoSaveState(); await EMU.FSSync(); if (ok !== false) snap('resume'); return ok !== false; } catch (e) { return false; } }
+// Kurzinfo zum Stand für den Startbildschirm (wo man beim Weiterspielen landet)
+const snapKey = (g, kind) => `slc_snap_${saveBase(g)}_${kind}`;
+function snap(kind) {
+  if (!running || !LAST) return;
+  const team = LAST.party.filter(Boolean).map((m) => `${(DEX.dex[m.species] || {}).n || '?'} ${m.level}`);
+  localStorage.setItem(snapKey(running, kind), JSON.stringify({ ts: Date.now(), loc: LAST.loc, badges: LAST.badges, team }));
+}
+function snapText(g) {
+  const get = (k) => { try { return JSON.parse(localStorage.getItem(snapKey(g, k)) || 'null'); } catch (e) { return null; } };
+  const r = get('resume'), q = get('quick'), out = [];
+  if (r) out.push(`<b>Weiterspielen startet hier:</b> ${esc(r.loc || '?')} · ${r.badges} Orden · ${standTime(r.ts)}<br><small>${esc(r.team.join(', ') || 'noch kein Pokémon')}</small>`);
+  if (q) out.push(`<b>Schnellspeicher:</b> ${esc(q.loc || '?')} · ${standTime(q.ts)} <small>(im Spiel: Zahnrad → Schnellladen)</small>`);
+  return out.join('<br>');
+}
 async function backupSave() {
   if (!EMU) return;
   try {
@@ -777,7 +793,7 @@ function bindUi() {
   $('#bMenu').onclick = () => $('#menu').classList.toggle('hidden');
   $('#menu').onclick = async (e) => {
     const a = e.target.dataset.act; if (!a) return; $('#menu').classList.add('hidden');
-    if (a === 'qsave') { if (EMU) { EMU.saveStateSlot(1, 0); const both = coop() && netSend({ t: 'jqsave' }); toast(both ? 'Schnell gespeichert, beide Spiele' : 'Schnell gespeichert'); } else toast('Noch kein Spiel geladen'); }
+    if (a === 'qsave') { if (EMU) { EMU.saveStateSlot(1, 0); snap('quick'); const both = coop() && netSend({ t: 'jqsave' }); toast(both ? 'Schnell gespeichert, beide Spiele' : 'Schnell gespeichert'); } else toast('Noch kein Spiel geladen'); }
     if (a === 'refresh') refreshKeepState();
     if (a === 'techinfo') techInfo();
     if (a === 'qload') { if (!EMU) toast('Noch kein Spiel geladen'); else if (coop()) { netSend({ t: 'jqload_req' }); toast(`Frage ${$('#pName').textContent}, ob ihr beide zurückladet …`, 4000); } else { const ok = EMU.loadStateSlot(1, 0); toast(ok === false ? 'Noch kein Schnellspeicher' : 'Schnell geladen'); } }
