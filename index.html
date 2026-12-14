@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="coi-serviceworker.js"></script>
-<script src="peerjs.min.js?v=3"></script>
+<script src="peerjs.min.js?v=4"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Soul-Link-Challenge</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body data-skin="lila">
 
@@ -84,14 +84,14 @@
   </div>
   <div class="hinge"><i></i><i></i><i></i></div>
   <div class="base" id="base">
-    <div class="shoulders"><button class="sh l" data-k="L">L</button><button class="gear" id="bMenu" aria-label="Menü">⚙</button><button class="sh r" data-k="R">R</button></div>
+    <div class="shoulders"><button class="sh l" data-k="L">L</button><div class="mid"><button class="pill" data-k="Select">SELECT</button><button class="gear" id="bMenu" aria-label="Menü">⚙</button><button class="pill" data-k="Start">START</button></div><button class="sh r" data-k="R">R</button></div>
     <div class="leds"><i class="on"></i><i></i></div>
     <div class="pads">
       <div class="dwell" id="dwell"><div class="dpad" id="dpad"><span class="u">▲</span><span class="d">▼</span><span class="lft">◀</span><span class="rgt">▶</span><i></i></div></div>
       <div class="abwell"><button class="ab b" data-k="B">B</button><button class="ab a" data-k="A">A</button></div>
     </div>
     <div class="speaker"></div>
-    <div class="ss"><div><label>SELECT</label><button data-k="Select"></button></div><div><label>START</label><button data-k="Start"></button></div></div>
+
 
     <!-- Info / Bericht öffnen sich hier im Controller-Bereich -->
     <div class="panel hidden" id="panel">
@@ -125,6 +125,6 @@
   </div>
 </section>
 <input type="file" id="file" class="hidden">
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

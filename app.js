@@ -1,7 +1,7 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat } from './chat.js?v=3';
-import { STORY } from './story.js?v=3';
-import { startRec, stopRec, isRecording } from './rec.js?v=3';
+import { initChat } from './chat.js?v=4';
+import { STORY } from './story.js?v=4';
+import { startRec, stopRec, isRecording } from './rec.js?v=4';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -134,12 +134,15 @@ async function startGame() {
   } catch (e) { toast(e.message, 5000); }
 }
 function applySpeed() { try { EMU.setCoreSettings({ baseFpsTarget: Math.round(60 * S.speed) }); } catch (e) { try { EMU.setFastForwardMultiplier(Math.round(S.speed)); } catch (e2) { } } }
-function show(id) { $('#start').classList.toggle('hidden', id !== 'start'); $('#game').classList.toggle('hidden', id !== 'game'); }
+function show(id) { $('#start').classList.toggle('hidden', id !== 'start'); $('#game').classList.toggle('hidden', id !== 'game'); requestAnimationFrame(fitPads); setTimeout(fitPads, 400); }
 
 // ---------- Eingabe ----------
 const held = new Set();
 function press(k) { if (held.has(k)) return; held.add(k); EMU && EMU.buttonPress(k); }
 function release(k) { if (!held.has(k)) return; held.delete(k); EMU && EMU.buttonUnpress(k); }
+// Steuerkreuz/A-B an die freie Höhe anpassen, damit nichts überlappt
+function fitPads() { const p = document.querySelector('.pads'); if (!p) return; const h = p.clientHeight - 10; if (h > 60) document.documentElement.style.setProperty('--padH', h + 'px'); }
+addEventListener('resize', fitPads); addEventListener('orientationchange', () => setTimeout(fitPads, 300));
 function bindButtons() {
   document.querySelectorAll('[data-k]').forEach((b) => {
     const k = b.dataset.k;
