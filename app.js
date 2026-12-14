@@ -90,7 +90,13 @@ async function renderStart() {
   $('#roomOpt').classList.toggle('hidden', S.players !== '2');
   $('#starthint').textContent = S.players === '2' ? 'Zweispieler: Die App wartet, bis ihr beide verbunden seid.' : 'Einzelspieler: Challenge allein, Regeln wie Nuzlocke ohne Paare.';
 }
-function pickFile(accept, cb) { const f = $('#file'); f.accept = accept; f.value = ''; f.onchange = () => f.files[0] && cb(f.files[0]); f.click(); }
+// iOS kennt .gba/.nds/.sav nicht und graut sie bei einem Filter aus -> kein Filter, Endung selbst prüfen
+function pickFile(accept, cb) {
+  const f = $('#file'); f.removeAttribute('accept'); f.value = '';
+  const ok = accept.split(',').map((x) => x.trim().toLowerCase());
+  f.onchange = () => { const x = f.files[0]; if (!x) return; const ext = '.' + x.name.split('.').pop().toLowerCase(); if (!ok.includes(ext)) { toast('Falsche Datei: bitte ' + ok.join(', ') + ' wählen', 3500); return; } cb(x); };
+  f.click();
+}
 function toast(t, ms = 2200) { const el = $('#toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), ms); }
 
 // ---------- Emulator ----------
