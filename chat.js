@@ -6,6 +6,10 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const hhmm = (ts) => new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
 let C = null; // Zustand
+// Allgemeine Datenverbindung für andere Teile der App (Teams, Tode ...)
+const HANDLERS = {};
+export function onNet(type, fn) { HANDLERS[type] = fn; }
+export function netSend(obj) { try { if (C && C.conn && C.conn.open) { C.conn.send(obj); return true; } } catch (e) { } return false; }
 
 export function initChat({ me, partner, room, demo, peerHost }) {
   if (C) return;
@@ -61,6 +65,7 @@ function flush() { // nicht gesendete Nachrichten nachschicken, sobald verbunden
 
 function receive(d) {
   if (!d) return;
+  if (HANDLERS[d.t]) { try { HANDLERS[d.t](d); } catch (e) { console.warn(e); } return; }
   if (d.t === 'ack') { const m = C.msgs.find((x) => x.id === d.id); if (m) { m.sent = true; store(); render(); } return; }
   if (d.t !== 'chat' && d.t !== 'voice') return;
   C.conn && C.conn.send({ t: 'ack', id: d.id });
@@ -151,11 +156,11 @@ function connect(peerHost) {
   const take = (conn) => {
     if (C.conn && C.conn !== conn && C.conn.open) try { C.conn.close(); } catch (e) { }
     C.conn = conn;
-    conn.on('open', () => { status('verbunden ✓'); flush(); });
+    conn.on('open', () => { status('verbunden ✓'); flush(); try { conn.send({ t: 'hello' }); } catch (e) { } HANDLERS.hello && HANDLERS.hello(); });
     conn.on('data', receive);
     conn.on('close', () => { if (C.conn === conn) { C.conn = null; status('getrennt, verbinde neu …'); } });
     conn.on('error', () => { });
-    if (conn.open) { status('verbunden ✓'); flush(); }
+    if (conn.open) { status('verbunden ✓'); flush(); HANDLERS.hello && HANDLERS.hello(); }
   };
   const start = () => {
     status('verbinde …');

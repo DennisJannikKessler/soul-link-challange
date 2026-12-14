@@ -1,7 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat } from './chat.js?v=9';
-import { STORY } from './story.js?v=9';
-import { startRec, stopRec, isRecording } from './rec.js?v=9';
+import { initChat } from './chat.js?v=10';
+import { STORY } from './story.js?v=10';
+import { startRec, stopRec, isRecording } from './rec.js?v=10';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=10';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -58,7 +59,8 @@ function monEl(m, idx) {
   if (!m) return '<div class="mon"></div>';
   const d = DEX.dex[m.species]; if (!d) return '<div class="mon"></div>';
   const hp = m.maxhp ? Math.round(100 * m.hp / m.maxhp) : 100;
-  return `<div class="mon${m.hp === 0 ? ' dead' : ''}${m.special ? ' sp' : ''}" data-nat="${d.d}" data-idx="${idx}" style="${sprStyle(d.d, 28)}"><div class="hp"><i style="width:${hp}%"></i></div></div>`;
+  const dead = isDeadMet(m.met);
+  return `<div class="mon${m.hp === 0 || dead ? ' dead' : ''}${dead ? ' rip' : ''}${m.special ? ' sp' : ''}" data-nat="${d.d}" data-idx="${idx}" style="${sprStyle(d.d, 28)}"><div class="hp"><i style="width:${hp}%"></i></div></div>`;
 }
 
 // ---------- Startbildschirm ----------
@@ -121,6 +123,7 @@ async function startGame() {
   $('#myName').textContent = S.me; $('#pName').textContent = S.me === 'Dennis' ? 'Justin' : 'Dennis';
   $('#pwait').textContent = S.players === '2' ? 'Warte auf ' + $('#pName').textContent + ' …' : 'Einzelspieler';
   initChat({ me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', demo: DEMO, peerHost: qs.get('peerhost') });
+  initSoul({ game: g, me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast });
   if (DEMO) return startDemo();
   if (GAMES[g].sys === 'nds') { toast('DS-Emulator kommt noch'); return; }
   const rom = await dbGet('roms', g);
@@ -248,9 +251,29 @@ async function poll() {
     if (savedBadges < 0) savedBadges = badges;
     else if (badges > savedBadges && !inBattle) { savedBadges = badges; await setResumePoint(); toast(`Orden ${badges}! Automatisch gesichert`, 3000); }
     LAST = { party, enemy, loc, badges, inBattle };
+    checkDeaths(LAST, (sp) => (DEX.dex[sp] || {}).n || '?', (sp) => (DEX.dex[sp] || {}).d || 0);
+    guardDead(LAST);
+    if (S.players === '2') shareState(LAST);
     renderTeams();
   } catch (e) { console.warn('poll', e); }
 }
+// ---------- Soul-Link-Sperre: markierte (tote) Pokémon im Team = keine Kämpfe ----------
+let guardWasBattle = false;
+function guardDead(last) {
+  const dead = last.party.filter((m) => m && isDeadMet(m.met)).map((m) => (DEX.dex[m.species] || {}).n || '?');
+  const bar = $('#ripBar');
+  if (dead.length) { bar.innerHTML = `☠ ${esc(dead.join(', '))} im Team · erst in die Box legen, bis dahin keine Kämpfe`; bar.classList.remove('hidden'); }
+  else bar.classList.add('hidden');
+  const started = last.inBattle && !guardWasBattle; guardWasBattle = last.inBattle;
+  if (started && dead.length) {
+    try { EMU && EMU.pauseGame(); } catch (e) { }
+    $('#blockText').innerHTML = `<b>Kampf nicht erlaubt.</b><br>${esc(dead.join(', '))} ist als tot markiert und noch in deinem Team.<br><br>Flieh aus diesem Kampf (bei Trainern: Kampf zählt nicht) und leg das Pokémon am PC in die Box.`;
+    $('#blockBox').classList.remove('hidden');
+    $('#blockOk').onclick = () => { $('#blockBox').classList.add('hidden'); try { EMU && EMU.resumeGame(); } catch (e) { } };
+    navigator.vibrate && navigator.vibrate([150, 80, 150]);
+  }
+}
+
 // ---------- Nächste Arena: Cap + Team im schwarzen Rand ----------
 let NAT = null;
 function natByName(n) {
@@ -288,6 +311,7 @@ function alignPairs(mine, theirs) {
 function renderTeams() {
   if (!LAST) return;
   renderCap();
+  if (S.players === '2' && partnerState()) PARTNER = partnerState();
   if (PARTNER) {
     $('#pTeam').innerHTML = alignPairs(LAST.party, PARTNER.party).map((m, i) => monEl(m, 'p' + i)).join('');
     $('#pLoc').textContent = `${PARTNER.loc} · ${PARTNER.badges} Orden`;
@@ -386,7 +410,7 @@ function catchPlaces(name) {
   return out;
 }
 let repTab = 0, repArg = null, repGame = null;
-const REP_TABS = ['Start', 'Team', 'Kampf', 'Leiter', 'Story'];
+const REP_TABS = ['Start', 'Team', 'Kampf', 'Leiter', 'Story', 'Friedhof'];
 const curGame = () => running || S.game || 'fr';
 const bold = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const tyTag = (t) => `<span style="background:${TYPE_COL[t]}">${DEX.types[t]}</span>`;
@@ -408,7 +432,7 @@ function renderReport(idx) {
   const live = LAST && LAST.inBattle && LAST.enemy;
   $('#tabs').innerHTML = REP_TABS.map((t, i) => `<button data-r="${i}" class="${i === repTab ? 'on' : ''}${i === 2 && live ? ' live' : ''}">${t}</button>`).join('');
   $('#tabs').onclick = (e) => { if (e.target.dataset.r) { repTab = +e.target.dataset.r; renderReport(); } };
-  $('#pbody').innerHTML = [repStart, repTeam, repFight, repLeaders, repStory][repTab]();
+  $('#pbody').innerHTML = [repStart, repTeam, repFight, repLeaders, repStory, repGrave][repTab]();
   $('#pbody').scrollTop = 0;
   $('#pbody').querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { repTab = +b.dataset.go; renderReport(); });
   $('#pbody').querySelectorAll('[data-mon]').forEach((b) => b.onclick = () => { repArg = +b.dataset.mon; renderReport(); });
@@ -530,6 +554,14 @@ function repLeaders() {
   return h;
 }
 
+// ----- Seite 6: Friedhof -----
+function repGrave() {
+  const g = graveyard();
+  const card = (m, who) => m ? `<div class="grave"><i data-nat="${(DEX.dex[m.species] || {}).d || 0}" style="${sprStyle((DEX.dex[m.species] || {}).d || 0)}"></i><b>${esc(m.name)}</b><small>${esc(who)} · Lv ${m.level}</small></div>` : `<div class="grave empty"><b>?</b><small>${esc(who)}</small></div>`;
+  return `<p class="cls">Stirbt ein Pokémon, ist sein Paar beim Partner (gleicher Fangort) auch tot. Tote Paare gehören in die Friedhof-Box und werden nicht mehr benutzt.${S.mode === 'soft' ? ' Im Soft-Modus können die Starter nicht sterben.' : ''}</p>` +
+    (g.length ? g.map((x) => `<div class="gpair"><div class="gh"><b>✝ ${esc(x.place)}</b><span>${new Date(x.ts).toLocaleDateString('de-DE')} · ausgelöst von ${esc(x.by)}</span></div><div class="gmons">${card(x.myMon, S.me)}<span>⛓</span>${card(x.partnerMon, $('#pName').textContent)}</div></div>`).join('') : '<p>Noch keine Toten. Weiter so!</p>');
+}
+
 // ----- Seite 5: Story -----
 function repStory() {
   const g = repGame || curGame(), mine = g === curGame(), sn = storyNow(g, mine && LAST ? LAST.badges : 0);
@@ -579,7 +611,7 @@ function startDemo() {
   LAST = { party: mk([6, 25, 149, 94, 131, 248]).map((m, i) => i === 1 ? { ...m, special: true } : m), loc: 'Route 3', badges: 3, inBattle: true, enemy: { species: 95, level: 15, hp: 30, maxhp: 44, nature: 3, moves: [33, 88, 103, 20], ivs: [20, 25, 18, 10, 14, 22], evs: [0, 0, 0, 0, 0, 0] } };
   if (qs.get('rtab')) repTab = +qs.get('rtab');
   $('#pTeam').innerHTML = mk([3, 65, 143, 59, 130, 112]).map((m, i) => monEl(m, i)).join(''); $('#pLoc').textContent = 'Route 4 · 3 Orden'; renderCap();
-  renderTeams();
+  renderTeams(); if (qs.has('dead')) guardDead(LAST);
   if (qs.get('panel')) { openPanel(qs.get('panel')); if (qs.get('rtab')) { repTab = +qs.get('rtab'); renderReport(); } }
 }
 

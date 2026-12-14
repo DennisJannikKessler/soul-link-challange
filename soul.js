@@ -1,0 +1,67 @@
+// Soul-Link im Zweispieler: Teams austauschen, Tod erkennen, Paar beim Partner mit-töten, Friedhof.
+// Paar = gleicher Fangort (Met-Location-Byte). Daten laufen über die Chat-Verbindung (chat.js).
+import { netSend, onNet } from './chat.js?v=10';
+
+const FR_MET = { 88: 'Alabastia', 89: 'Vertania City', 90: 'Marmoria City', 91: 'Azuria City', 92: 'Lavandia', 93: 'Orania City', 94: 'Prismania City', 95: 'Fuchsania City', 96: 'Zinnoberinsel', 97: 'Indigo-Plateau', 98: 'Saffronia City', 99: 'Route 4', 100: 'Route 10' };
+for (let r = 1; r <= 25; r++) FR_MET[100 + r] = 'Route ' + r;
+Object.assign(FR_MET, { 126: 'Vertania-Wald', 127: 'Mondberg', 128: 'M.S. Anne', 129: 'Untergrundweg', 130: 'Untergrundweg', 131: 'Digdas Höhle', 132: 'Siegesstraße', 133: 'Rocket-Versteck', 134: 'Silph Co.', 135: 'Pokémon-Villa', 136: 'Safari-Zone', 137: 'Pokémon-Liga', 138: 'Felstunnel', 139: 'Seeschauminseln', 140: 'Pokémon-Turm', 141: 'Azuria-Höhle', 142: 'Kraftwerk', 143: 'Eiland 1', 144: 'Eiland 2', 145: 'Eiland 3', 150: 'Feuerweg', 175: 'Glutberg', 176: 'Beerenwald', 255: 'Tausch/Geschenk' });
+export const metName = (game, met) => (game === 'fr' ? FR_MET[met] : null) || 'Fangort ' + met;
+
+let G = null; // { key, game, me, partner, mode, dead: { [met]: {...} }, onChange }
+export function initSoul({ game, me, partner, room, mode, onChange, toast }) {
+  const key = `slc_dead_${game}_${room ? 'zwei_' + room : 'einzel'}`;
+  G = { key, game, me, partner, mode, room, onChange, toast, dead: JSON.parse(localStorage.getItem(key) || '{}'), lastSent: '' };
+  onNet('state', (d) => { G.partnerState = d; G.onChange && G.onChange(); });
+  onNet('death', (d) => { markDead(d.met, d.mon, d.by, true); bigAlert(d); });
+  onNet('hello', () => { G.lastSent = ''; sendDeadList(); });
+  onNet('deadlist', (d) => { let ch = false; for (const [met, x] of Object.entries(d.dead || {})) if (!G.dead[met]) { G.dead[met] = x; ch = true; } if (ch) { store(); G.onChange && G.onChange(); } });
+  return G;
+}
+const store = () => localStorage.setItem(G.key, JSON.stringify(G.dead));
+function sendDeadList() { netSend({ t: 'deadlist', dead: G.dead }); }
+export const partnerState = () => G && G.partnerState;
+export const isDeadMet = (met) => !!(G && G.dead[met]);
+export const graveyard = () => G ? Object.entries(G.dead).map(([met, x]) => ({ met: +met, place: metName(G.game, +met), ...x })).sort((a, b) => b.ts - a.ts) : [];
+
+// Starter sind im Soft-Modus unsterblich (Dennis: Sonder-Bisasam, Justin: Tanhel-Linie)
+const immortal = (m, natOf) => G.mode === 'soft' && (m.sonder || [374, 375, 376].includes(natOf(m.species)));
+
+// Eigenen Stand senden (nur wenn er sich geändert hat)
+export function shareState(last, nameOf) {
+  if (!G || !last) return;
+  const party = last.party.map((m) => m && { species: m.species, level: m.level, hp: m.hp, maxhp: m.maxhp, met: m.met, pid: m.pid, special: m.special, sonder: m.sonder });
+  const msg = { t: 'state', party, loc: last.loc, badges: last.badges, inBattle: last.inBattle };
+  const sig = JSON.stringify(msg);
+  if (sig !== G.lastSent) { G.lastSent = sig; netSend(msg); }
+}
+
+// Nach Kampfende: Pokémon mit 0 KP sind tot (außer unsterbliche Starter)
+let wasInBattle = false;
+export function checkDeaths(last, nameOf, natOf) {
+  if (!G || !last) return;
+  const ended = wasInBattle && !last.inBattle; wasInBattle = last.inBattle;
+  if (!ended) return;
+  for (const m of last.party) {
+    if (!m || m.hp !== 0 || immortal(m, natOf) || G.dead[m.met]) continue;
+    const mon = { species: m.species, name: nameOf(m.species), level: m.level };
+    markDead(m.met, mon, G.me, false);
+    netSend({ t: 'death', met: m.met, mon, by: G.me, place: metName(G.game, m.met) });
+    G.toast && G.toast(`☠ ${mon.name} (${metName(G.game, m.met)}) ist gestorben. ${G.room ? G.partner + ' wurde benachrichtigt.' : ''}`, 5000);
+  }
+}
+
+function markDead(met, mon, by, fromPartner) {
+  const x = G.dead[met] || { ts: Date.now(), by };
+  if (fromPartner) x.partnerMon = mon; else x.myMon = mon;
+  G.dead[met] = x; store(); G.onChange && G.onChange();
+}
+
+function bigAlert(d) {
+  const box = document.querySelector('#deathBox');
+  const place = d.place || metName(G.game, d.met);
+  document.querySelector('#deathText').innerHTML = `<b>${esc(d.by)}${/[sxzß]$/i.test(d.by) ? '’' : 's'} ${esc(d.mon.name)}</b> (Lv ${d.mon.level}) ist auf <b>${esc(place)}</b> gestorben.<br><br>Dein Pokémon von <b>${esc(place)}</b> ist damit auch tot. Leg es in die <b>Friedhof-Box</b> und nutze es nicht mehr.`;
+  box.classList.remove('hidden');
+  document.querySelector('#deathOk').onclick = () => box.classList.add('hidden');
+  navigator.vibrate && navigator.vibrate([200, 100, 200]);
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

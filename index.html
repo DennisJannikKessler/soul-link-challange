@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script>window.coi = { coepCredentialless: () => false, quiet: true }; // Safari kann nur require-corp</script>
 <script src="coi-serviceworker.js"></script>
-<script src="peerjs.min.js?v=9"></script>
+<script src="peerjs.min.js?v=10"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Soul-Link-Challenge</title>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body data-skin="lila">
 
@@ -49,7 +49,7 @@
     <div class="roms" id="roms"></div>
     <button id="play" class="big">Weiterspielen</button>
     <p class="hint" id="starthint"></p>
-    <p class="hint" style="opacity:.5;text-align:center">App-Version 9</p>
+    <p class="hint" style="opacity:.5;text-align:center">App-Version 10</p>
   </div>
 </section>
 
@@ -80,7 +80,7 @@
           <div class="tm me"><div class="tmh"><b id="myName">Dennis</b><span id="myLoc"></span></div><div class="row" id="myTeam"></div></div>
         </div>
       </div>
-      <div class="screenwrap"><canvas id="canvas" width="240" height="160"></canvas><img id="demoimg" class="hidden" alt=""><button class="recbadge hidden" id="recBadge"><i></i>REC <span id="recBadgeT">0:00</span> · Stopp</button></div>
+      <div class="screenwrap"><canvas id="canvas" width="240" height="160"></canvas><img id="demoimg" class="hidden" alt=""><div class="ripbar hidden" id="ripBar"></div><button class="recbadge hidden" id="recBadge"><i></i>REC <span id="recBadgeT">0:00</span> · Stopp</button></div>
     </div>
     <div class="brand">SOUL·LINK</div>
   </div>
@@ -114,6 +114,8 @@
     <button data-act="close">Schließen</button>
   </div>
   <div class="toast hidden" id="toast"></div>
+  <div class="deathbox hidden" id="blockBox"><div class="skull">⛔</div><p id="blockText"></p><button id="blockOk" class="big">Verstanden, weiter</button></div>
+  <div class="deathbox hidden" id="deathBox"><div class="skull">☠</div><p id="deathText"></p><button id="deathOk" class="big">Verstanden</button></div>
   <div class="recdone hidden" id="recDone"><b id="recDoneT">Clip fertig</b><p>Hochkant 1080×1920, Spielbild scharf in der Mitte, oben und unten Platz für Text.</p><button id="recShare" class="big">In Fotos sichern / Teilen</button><button id="recSave">Herunterladen</button><button id="recClose">Schließen</button></div>
 
   <!-- Chat mit dem Partner -->
@@ -127,6 +129,6 @@
   </div>
 </section>
 <input type="file" id="file" class="hidden">
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>
