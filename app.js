@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=18';
-import { STORY } from './story.js?v=18';
-import { startRec, stopRec, isRecording } from './rec.js?v=18';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=18';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=19';
+import { STORY } from './story.js?v=19';
+import { startRec, stopRec, isRecording } from './rec.js?v=19';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=19';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -163,7 +163,8 @@ async function startGame() {
     // iPhone: Emulator-Canvas behält feste Pixelgröße, sonst zeichnet er nur in eine Ecke
     const cv = $('#canvas'), cw = cv.width, ch = cv.height;
     watchCanvas(cv);
-    setInterval(() => { if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } }, 500);
+    CVINFO.start = [cw, ch];
+    setInterval(() => { if (cv.width !== cw || cv.height !== ch) { CVINFO.seen.add(cv.width + 'x' + cv.height); CVINFO.resets++; cv.width = cw; cv.height = ch; } }, 500);
     applySpeed();
     setInterval(poll, 2000);
     setInterval(backupSave, 10000);
@@ -174,6 +175,19 @@ async function refreshKeepState() {
   if (!EMU) { location.reload(); return; }
   try { EMU.saveStateSlot(8, 0); await EMU.FSSync(); sessionStorage.setItem('slc_resume8', '1'); } catch (e) { }
   location.replace(location.pathname + '?play');
+}
+const CVINFO = { start: null, resets: 0, seen: new Set() };
+function techInfo() {
+  const cv = $('#canvas'); let gl = null; try { gl = cv.getContext('webgl2') || cv.getContext('webgl'); } catch (e) { }
+  const v = (document.querySelector('script[src^="app.js"]') || {}).src || '';
+  const lines = [
+    'Version ' + (v.split('v=')[1] || '?') + ' · ' + S.players + 'P · ' + S.me + ' · Raum „' + (S.room || '') + '“',
+    'Verbindung: ' + (($('#chatStat') || {}).textContent || '(leer)'),
+    'Bild: ' + cv.width + 'x' + cv.height + ' · Start ' + (CVINFO.start || []).join('x') + ' · GL ' + (gl ? gl.drawingBufferWidth + 'x' + gl.drawingBufferHeight : '-'),
+    'Anzeige: ' + cv.clientWidth + 'x' + cv.clientHeight + ' · DPR ' + devicePixelRatio + ' · Fenster ' + innerWidth + 'x' + innerHeight,
+    'Korrekturen: ' + CVINFO.resets + ' (' + [...CVINFO.seen].join(', ') + ')',
+  ];
+  showBlock('🔧', lines.map(esc).join('<br>') + '<br><br>Mach davon bitte einen Screenshot.', [['OK', () => $('#blockBox').classList.add('hidden')]]);
 }
 function watchCanvas(cv) {
   cv.addEventListener('webglcontextlost', (e) => {
@@ -765,6 +779,7 @@ function bindUi() {
     const a = e.target.dataset.act; if (!a) return; $('#menu').classList.add('hidden');
     if (a === 'qsave') { if (EMU) { EMU.saveStateSlot(1, 0); const both = coop() && netSend({ t: 'jqsave' }); toast(both ? 'Schnell gespeichert, beide Spiele' : 'Schnell gespeichert'); } else toast('Noch kein Spiel geladen'); }
     if (a === 'refresh') refreshKeepState();
+    if (a === 'techinfo') techInfo();
     if (a === 'qload') { if (!EMU) toast('Noch kein Spiel geladen'); else if (coop()) { netSend({ t: 'jqload_req' }); toast(`Frage ${$('#pName').textContent}, ob ihr beide zurückladet …`, 4000); } else { const ok = EMU.loadStateSlot(1, 0); toast(ok === false ? 'Noch kein Schnellspeicher' : 'Schnell geladen'); } }
     if (a === 'speed') { const L = [2.5, 1, 1.5, 2, 3, 4]; S.speed = L[(L.indexOf(S.speed) + 1) % L.length]; saveS(); if (EMU) applySpeed(); $('#menu [data-act=speed]').textContent = 'Tempo: x' + String(S.speed).replace('.', ','); toast('Tempo x' + String(S.speed).replace('.', ',')); }
     if (a === 'export') exportSave();
