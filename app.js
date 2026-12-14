@@ -1,7 +1,7 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat } from './chat.js?v=8';
-import { STORY } from './story.js?v=8';
-import { startRec, stopRec, isRecording } from './rec.js?v=8';
+import { initChat } from './chat.js?v=9';
+import { STORY } from './story.js?v=9';
+import { startRec, stopRec, isRecording } from './rec.js?v=9';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -137,10 +137,10 @@ async function startGame() {
     running = g;
     applySpeed();
     setInterval(poll, 2000);
-    setInterval(backupSave, 20000);
+    setInterval(backupSave, 10000);
   } catch (e) { toast(e.message, 5000); }
 }
-function applySpeed() { try { EMU.setCoreSettings({ baseFpsTarget: Math.round(60 * S.speed) }); } catch (e) { try { EMU.setFastForwardMultiplier(Math.round(S.speed)); } catch (e2) { } } }
+function applySpeed() { try { EMU.setCoreSettings({ autoSaveStateEnable: true, restoreAutoSaveStateOnLoad: true, autoSaveStateTimerIntervalSeconds: 86400 }); } catch (e) { } try { EMU.setCoreSettings({ baseFpsTarget: Math.round(60 * S.speed) }); } catch (e) { try { EMU.setFastForwardMultiplier(Math.round(S.speed)); } catch (e2) { } } }
 function show(id) { $('#start').classList.toggle('hidden', id !== 'start'); $('#game').classList.toggle('hidden', id !== 'game'); requestAnimationFrame(fitPads); setTimeout(fitPads, 400); }
 
 // ---------- Eingabe ----------
@@ -231,7 +231,7 @@ function decodeMon(raw) {
   const moves = [0, 1, 2, 3].map((i) => sub.A.getUint16(i * 2, true)).filter(Boolean);
   return { species, pid, ivs, evs, moves, met: sub.M.getUint8(1), sonder: !!(rib & (1 << 27)), special: !!(rib & (1 << 26)), nature: pid % 25, level: dv.getUint8(0x54), hp: dv.getUint16(0x56, true), maxhp: dv.getUint16(0x58, true) };
 }
-let LAST = null;
+let LAST = null, savedBadges = -1;
 async function poll() {
   if (!EMU || !running || !SYMS[running]) return;
   try {
@@ -245,6 +245,8 @@ async function poll() {
       loc = MAPS[running][`${m.u8(sb1 + 4)}.${m.u8(sb1 + 5)}`] || '';
       const fb = m.u8(sb1 + 0xEE0 + 0x104); for (let b = 0; b < 8; b++) if (fb & (1 << b)) badges++;
     }
+    if (savedBadges < 0) savedBadges = badges;
+    else if (badges > savedBadges && !inBattle) { savedBadges = badges; await setResumePoint(); toast(`Orden ${badges}! Automatisch gesichert`, 3000); }
     LAST = { party, enemy, loc, badges, inBattle };
     renderTeams();
   } catch (e) { console.warn('poll', e); }
@@ -296,13 +298,17 @@ function renderTeams() {
 
 // ---------- Spielstand: Kopie + Export ----------
 let lastSaveHash = '';
+// Fortsetzungspunkt (wo die App beim Öffnen weitermacht): nur bei Sichern-Knopf, Speichern im Spiel und neuem Orden
+async function setResumePoint() { if (!EMU) return false; try { const ok = EMU.forceAutoSaveState(); await EMU.FSSync(); return ok !== false; } catch (e) { return false; } }
 async function backupSave() {
   if (!EMU) return;
   try {
     await EMU.FSSync();
     const s = EMU.getSave(); if (!s) return;
     const h = s.length + ':' + s.reduce((a, b, i) => (a + b * (i % 251 + 1)) % 1000000007, 0);
-    if (h === lastSaveHash) return; lastSaveHash = h;
+    if (h === lastSaveHash) return;
+    const first = !lastSaveHash; lastSaveHash = h;
+    if (!first) await setResumePoint(); // im Spiel gespeichert -> dort geht es beim nächsten Öffnen weiter
     await dbPut('backup', running + (S.players === '2' ? '_zwei' : '_einzel') + ':' + (Math.floor(Date.now() / 20000) % 5), { t: Date.now(), data: s.slice() }); // 5 rotierende Kopien
   } catch (e) { }
 }
@@ -549,7 +555,7 @@ function bindUi() {
   $('#bCall').onclick = () => { const t = localStorage.getItem('slc_tg'); if (t) location.href = 'https://t.me/' + t; else toast('Anruf-Knopf: im Zweispieler mit Telegram verbunden'); };
   $('#bRec').onclick = () => { if (isRecording()) stopRec(toast); else if (!EMU) toast('Erst ein Spiel starten'); else startRec(toast); };
   $('#recBadge').onclick = () => stopRec(toast);
-  $('#bSave').onclick = async () => { await backupSave(); toast(EMU ? 'Spielstand gesichert (Kopie im Gerät)' : 'Noch kein Spiel geladen'); };
+  $('#bSave').onclick = async () => { await setResumePoint(); await backupSave(); toast(EMU ? 'Gesichert: hier geht es beim nächsten Öffnen weiter' : 'Noch kein Spiel geladen'); };
   $('#bMenu').onclick = () => $('#menu').classList.toggle('hidden');
   $('#menu').onclick = async (e) => {
     const a = e.target.dataset.act; if (!a) return; $('#menu').classList.add('hidden');
@@ -562,6 +568,7 @@ function bindUi() {
     if (a === 'home') { await backupSave(); location.replace(location.pathname); }
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) backupSave(); });
+  addEventListener('pagehide', () => { try { EMU && EMU.FSSync(); } catch (e) { } });
 }
 
 // ---------- Demo (nur für Vorschaubilder) ----------
