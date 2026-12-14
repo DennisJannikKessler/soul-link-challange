@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=17';
-import { STORY } from './story.js?v=17';
-import { startRec, stopRec, isRecording } from './rec.js?v=17';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=17';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=18';
+import { STORY } from './story.js?v=18';
+import { startRec, stopRec, isRecording } from './rec.js?v=18';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=18';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -411,6 +411,8 @@ function bossFight(last) {
   if (!last.trainerBattle) return null;
   const game = running || 'fr', tab = RULES.find((t) => t.title === GAMES[game].tab); if (!tab) return null;
   const nats = new Set(last.enemyParty.map((m) => (DEX.dex[m.species] || {}).d));
+  // Pflichtkampf im Labor bei Spielstart ist immer erlaubt (sonst kommt man allein nie aus dem Labor)
+  if (game === 'fr' && !last.badges && /Alabastia/.test(last.loc || '')) return null;
   if (game === 'fr' && [4, 5, 6].some((n) => nats.has(n))) return 'Rivalenkampf';
   for (const sec of tab.secs) {
     const lines = /^Orden \d/.test(sec.title) ? [sec.lines[0] || ''] : /^Top 4/.test(sec.title) ? sec.lines.map((l) => l.replace(/^-?\s*[^:]+:\s*/, '')) : [];
