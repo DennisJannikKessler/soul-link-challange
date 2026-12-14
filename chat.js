@@ -60,22 +60,22 @@ function send(text) {
 function flush() { // nicht gesendete Nachrichten nachschicken, sobald verbunden
   if (!C.conn || !C.conn.open) return;
   for (const m of C.msgs) if (m.from === C.me && m.sent === false) {
-    if (m.voice) { if (m.b64) C.conn.send({ t: 'voice', id: m.id, ts: m.ts, dur: m.dur, mime: m.mime, data: b64ToBuf(m.b64) }); }
+    if (m.voice) { if (m.b64) C.conn.send({ t: 'voice', id: m.id, ts: m.ts, dur: m.dur, mime: m.mime, b64: m.b64 }); }
     else C.conn.send({ t: 'chat', id: m.id, text: m.text, ts: m.ts });
   }
 }
 
 function receive(d) {
   if (!d) return;
-  C.lastSeen = Date.now(); if (d.t === 'ping') return;
+  if (d.t === 'ping') return;
   if (HANDLERS[d.t]) { emit(d.t, d); return; }
   if (d.t === 'ack') { const m = C.msgs.find((x) => x.id === d.id); if (m) { m.sent = true; store(); render(); } return; }
   if (d.t !== 'chat' && d.t !== 'voice') return;
   C.conn && C.conn.send({ t: 'ack', id: d.id });
   if (C.msgs.some((x) => x.id === d.id)) return;
   if (d.t === 'voice') {
-    const buf = d.data instanceof ArrayBuffer ? d.data : d.data && d.data.buffer ? d.data.buffer.slice(d.data.byteOffset, d.data.byteOffset + d.data.byteLength) : null; if (!buf) return;
-    C.msgs.push({ id: d.id, from: C.partner, voice: true, dur: +d.dur || 0, mime: String(d.mime || 'audio/mp4'), b64: bufToB64(buf), ts: Date.now() }); store();
+    if (typeof d.b64 !== 'string' || d.b64.length > 3e6) return;
+    C.msgs.push({ id: d.id, from: C.partner, voice: true, dur: +d.dur || 0, mime: String(d.mime || 'audio/mp4'), b64: d.b64, ts: Date.now() }); store();
     alertNew('🎤 Sprachnachricht (' + fmt(+d.dur || 0) + ')'); return;
   }
   C.msgs.push({ id: d.id, from: C.partner, text: String(d.text).slice(0, 300), ts: Date.now() }); store();
@@ -151,43 +151,65 @@ function beep() {
 }
 
 // ---------- Verbindung ----------
-function slug(s) { return s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'raum'; }
-function connect(peerHost) {
-  if (!window.Peer) { status('Chat-Baustein fehlt'); return; }
-  const base = 'slc-' + slug(C.room) + '-', myId = base + slug(C.me), theirId = base + slug(C.partner);
-  const opts = peerHost ? { host: peerHost.split(':')[0], port: +(peerHost.split(':')[1] || 9000), path: '/', secure: false } : {};
-  const take = (conn) => {
-    if (C.conn && C.conn !== conn && C.conn.open) try { C.conn.close(); } catch (e) { }
-    C.conn = conn;
-    conn.on('open', () => { C.lastSeen = Date.now(); status('verbunden ✓'); flush(); try { conn.send({ t: 'hello' }); } catch (e) { } emit('hello'); emit('online'); });
-    conn.on('data', receive);
-    conn.on('close', () => { if (C.conn === conn) { C.conn = null; status('getrennt, verbinde neu …'); emit('offline'); } });
-    conn.on('error', () => { });
-    if (conn.open) { status('verbunden ✓'); flush(); emit('hello'); emit('online'); }
-  };
+// Über einen öffentlichen MQTT-Vermittlungsserver (WebSocket, klappt auch im Mobilfunk/5G).
+// Alles wird mit einem Schlüssel aus dem Raumcode verschlüsselt (AES-GCM), der Server sieht nur Datensalat.
+const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+function slug(s) { return s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'raum'; }
+async function roomCrypto(room) {
+  const enc = new TextEncoder(), raw = enc.encode('slc-raum:' + slug(room));
+  const topicHash = new Uint8Array(await crypto.subtle.digest('SHA-256', raw));
+  const topic = 'slc-app/' + [...topicHash.slice(0, 12)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const base = await crypto.subtle.importKey('raw', raw, 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('soul-link-challenge'), iterations: 100000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return { topic, key };
+}
+async function seal(key, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
+}
+async function open_(key, buf) {
+  const u = new Uint8Array(buf); const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, key, u.slice(12));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function connect(brokerOverride) {
+  if (!window.mqtt) { status('Verbindungs-Baustein fehlt'); return; }
+  status('verbinde …');
+  const { topic, key } = await roomCrypto(C.room);
+  const me = slug(C.me), clientId = 'slc-' + me + '-' + Math.random().toString(36).slice(2, 8);
+  const servers = brokerOverride ? [brokerOverride] : BROKERS;
+  let bi = 0, client = null;
+  // "Verbindung" zum Partner = Partner hat sich in den letzten 20 s gemeldet
+  const conn = C.conn = { open: false, send: (obj) => { if (!client || !client.connected) return; seal(key, { ...obj, _from: me }).then((b) => client.publish(topic, b, { qos: 1 })).catch(() => { }); } };
+  const goOnline = () => { if (conn.open) return; conn.open = true; status('verbunden ✓'); flush(); emit('hello'); emit('online'); };
+  const goOffline = () => { if (!conn.open) return; conn.open = false; status('Server ok, warte auf ' + C.partner + ' …'); emit('offline'); };
   const start = () => {
-    status('verbinde …');
-    const peer = new Peer(myId, opts); C.peer = peer;
-    peer.on('open', () => status('Server ok, warte auf ' + C.partner + ' …'));
-    peer.on('connection', take);
-    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { } });
-    peer.on('error', (e) => {
-      if (e.type === 'unavailable-id') { status(`„${C.me}“ ist im Raum schon belegt. Hat dein Partner auch „${C.me}“ gewählt? Neuer Versuch …`); peer.destroy(); setTimeout(start, 8000); }
-      else if (e.type === 'peer-unavailable') { /* Partner noch nicht online */ }
-      else status('Verbindungsproblem, neuer Versuch …');
+    const url = servers[bi % servers.length];
+    client = window.mqtt.connect(url, { clientId, clean: true, keepalive: 30, reconnectPeriod: 0, connectTimeout: 8000 });
+    client.on('connect', () => {
+      status(conn.open ? 'verbunden ✓' : 'Server ok, warte auf ' + C.partner + ' …');
+      client.subscribe(topic, { qos: 1 });
+      conn.sendRaw = (o) => conn.send(o);
+      seal(key, { t: 'hello', _from: me }).then((b) => client.publish(topic, b, { qos: 1 }));
     });
+    client.on('message', async (t, payload) => {
+      let d; try { d = await open_(key, payload); } catch (e) { return; } // fremde/kaputte Nachricht
+      if (!d || d._from === me) return;
+      C.lastSeen = Date.now();
+      const wasOpen = conn.open; goOnline();
+      if (d.t === 'hello' && wasOpen) { emit('hello'); }
+      if (d.t === 'hello') { seal(key, { t: 'ping', _from: me }).then((b) => client.publish(topic, b, { qos: 1 })); return; }
+      receive(d);
+    });
+    const retry = () => { if (client._retry) return; client._retry = true; try { client.end(true); } catch (e) { } bi++; status('Verbindung weg, neuer Versuch …'); setTimeout(start, 3000); };
+    client.on('error', retry); client.on('close', retry); client.on('offline', retry);
   };
   start();
-  setInterval(() => { // Lebenszeichen: iOS meldet ein Schließen oft nicht, deshalb ping + Zeitlimit
-    if (!C.conn || !C.conn.open) return;
-    try { C.conn.send({ t: 'ping' }); } catch (e) { }
-    if (C.lastSeen && Date.now() - C.lastSeen > 20000) { const c = C.conn; C.conn = null; try { c.close(); } catch (e) { } status('getrennt, verbinde neu …'); emit('offline'); }
+  setInterval(() => { // Lebenszeichen alle 5 s, nach 20 s Stille gilt der Partner als offline
+    if (client && client.connected) conn.send({ t: 'ping' });
+    if (conn.open && Date.now() - (C.lastSeen || 0) > 20000) goOffline();
   }, 5000);
-  setInterval(() => { // regelmäßig versuchen, den Partner zu erreichen
-    const p = C.peer; if (!p || p.destroyed || !p.open) return;
-    if (!C.conn || !C.conn.open) take(p.connect(theirId, { reliable: true }));
-  }, 4000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && C.peer && C.peer.disconnected) try { C.peer.reconnect(); } catch (e) { } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && client && !client.connected) { client._retry = false; try { client.end(true); } catch (e) { } start(); } });
 }
 
 // ---------- Demo für Vorschaubilder ----------

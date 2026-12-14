@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected } from './chat.js?v=13';
-import { STORY } from './story.js?v=13';
-import { startRec, stopRec, isRecording } from './rec.js?v=13';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=13';
+import { initChat, onNet, isConnected } from './chat.js?v=14';
+import { STORY } from './story.js?v=14';
+import { startRec, stopRec, isRecording } from './rec.js?v=14';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=14';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -139,7 +139,7 @@ async function startGame() {
   show('game');
   $('#myName').textContent = S.me; $('#pName').textContent = S.me === 'Dennis' ? 'Justin' : 'Dennis';
   $('#pwait').textContent = S.players === '2' ? 'Warte auf ' + $('#pName').textContent + ' …' : 'Einzelspieler';
-  initChat({ me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', demo: DEMO, peerHost: qs.get('peerhost') });
+  initChat({ me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', demo: DEMO, peerHost: qs.get('broker') });
   if (S.players === '2' && !DEMO) initSolo();
   initSoul({ game: g, me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast });
   if (DEMO) return startDemo();
