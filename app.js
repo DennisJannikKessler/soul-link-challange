@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=15';
-import { STORY } from './story.js?v=15';
-import { startRec, stopRec, isRecording } from './rec.js?v=15';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=15';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=16';
+import { STORY } from './story.js?v=16';
+import { startRec, stopRec, isRecording } from './rec.js?v=16';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=16';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -131,6 +131,7 @@ async function newGame() {
     await emu.FSSync();
     localStorage.removeItem(`slc_dead_${g}_${S.players === '2' ? 'zwei_' + S.room : 'einzel'}`);
     if (S.players === '2') localStorage.removeItem('slc_solo_' + S.room);
+    localStorage.removeItem(seedKey(g));
     toast(`Neues Spiel bereit (${n} Dateien gelöscht). Jetzt „Weiterspielen“.`, 4000);
   } catch (e) { toast('Löschen ging nicht: ' + e.message, 5000); }
 }
@@ -140,7 +141,7 @@ async function startGame() {
   $('#myName').textContent = S.me; $('#pName').textContent = S.me === 'Dennis' ? 'Justin' : 'Dennis';
   $('#pwait').textContent = S.players === '2' ? 'Warte auf ' + $('#pName').textContent + ' …' : 'Einzelspieler';
   initChat({ me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', demo: DEMO, peerHost: qs.get('broker') });
-  if (S.players === '2' && !DEMO) { initSolo(); initCoop(); }
+  if (S.players === '2' && !DEMO) { initSolo(); initCoop(); initSeedNet(); }
   initSoul({ game: g, me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast });
   if (DEMO) return startDemo();
   if (GAMES[g].sys === 'nds') { toast('DS-Emulator kommt noch'); return; }
@@ -255,6 +256,45 @@ function decodeMon(raw) {
   const moves = [0, 1, 2, 3].map((i) => sub.A.getUint16(i * 2, true)).filter(Boolean);
   return { species, pid, ivs, evs, moves, met: sub.M.getUint8(1), sonder: !!(rib & (1 << 27)), special: !!(rib & (1 << 26)), nature: pid % 25, level: dv.getUint8(0x54), hp: dv.getUint16(0x56, true), maxhp: dv.getUint16(0x58, true) };
 }
+// ---------- Zusatz-Starter: Seed ins Spiel schreiben (VAR_CHALLENGE_SEED), solange noch kein Pokémon im Team ----------
+// Einzelspieler: zufällig pro neuem Spiel. Zweispieler: wird übers Netz abgeglichen, damit beide dieselben 3 bekommen.
+const SEEDCFG = { fr: { varsOff: 0x1000, v: 0x4090 } };
+const seedKey = (g) => `slc_seed_${g}_${S.players === '2' ? 'zwei_' + S.room : 'einzel'}`;
+function mySeed() {
+  let s = +localStorage.getItem(seedKey(running)) || 0;
+  if (!s) { s = 1 + (crypto.getRandomValues(new Uint16Array(1))[0] % 65535); localStorage.setItem(seedKey(running), s); if (S.players === '2') netSend({ t: 'seed', s, fixed: false }); }
+  return s;
+}
+const teamEmpty = () => !!LAST && !LAST.party.some(Boolean);
+function initSeedNet() {
+  onNet('hello', () => { if (running && SEEDCFG[running]) netSend({ t: 'seed', s: mySeed(), fixed: !teamEmpty() }); });
+  onNet('seed', (m) => {
+    if (!running || !SEEDCFG[running] || !m.s) return;
+    const mine = mySeed(); if (m.s === mine) return;
+    if (teamEmpty() && (m.fixed || m.s < mine)) { localStorage.setItem(seedKey(running), m.s); return; } // übernehmen, wird beim nächsten Blick ins Spiel geschrieben
+    if (!m.fixed) netSend({ t: 'seed', s: mine, fixed: !teamEmpty() });
+  });
+}
+// 16-Bit-Wert in den Spiel-RAM schreiben: Schnappschuss machen, Wert ändern, Schnappschuss laden
+async function pokeRam16(addr, val) {
+  const emu = EMU, p = emu.filePaths();
+  try { emu.pauseGame(); } catch (e) { }
+  try {
+    if (!emu.saveStateSlot(9, 0)) return false;
+    const name = (emu.gameName || '').split('/').pop().replace(/\.[^.]+$/, '') + '.ss9', path = p.saveStatePath + '/' + name;
+    const st = emu.FS.readFile(path);
+    if (st[0] === 0x89) return false; // PNG-Format wird hier nicht erwartet (Flags 0)
+    const off = addr >= 0x03000000 ? 0x19000 + (addr - 0x03000000) : 0x21000 + (addr - 0x02000000);
+    st[off] = val & 255; st[off + 1] = val >> 8;
+    emu.FS.writeFile(path, st);
+    return !!emu.loadStateSlot(9, 0);
+  } finally { try { emu.resumeGame(); } catch (e) { } }
+}
+async function checkSeed(m, y, sb1, party, inBattle) {
+  const c = SEEDCFG[running]; if (!c || inBattle || party.some(Boolean)) return;
+  const a = sb1 + c.varsOff + (c.v - 0x4000) * 2, want = mySeed();
+  if (m.u16(a) !== want && await pokeRam16(a, want)) console.log('Zusatz-Starter-Seed gesetzt', want);
+}
 let LAST = null, savedBadges = -1;
 async function poll() {
   if (!EMU || !running || !SYMS[running]) return;
@@ -271,6 +311,7 @@ async function poll() {
       loc = MAPS[running][`${m.u8(sb1 + 4)}.${m.u8(sb1 + 5)}`] || '';
       const fb = m.u8(sb1 + 0xEE0 + 0x104); for (let b = 0; b < 8; b++) if (fb & (1 << b)) badges++;
     }
+    if (sb1 >= 0x02000000 && sb1 < 0x02040000) await checkSeed(m, y, sb1, party, inBattle);
     if (savedBadges < 0) savedBadges = badges;
     else if (badges > savedBadges && !inBattle) { savedBadges = badges; await setResumePoint(); toast(`Orden ${badges}! Automatisch gesichert`, 3000); }
     LAST = { party, enemy, enemyParty, trainerBattle, loc, badges, inBattle };
