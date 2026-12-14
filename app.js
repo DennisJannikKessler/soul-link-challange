@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=24';
-import { STORY } from './story.js?v=24';
-import { startRec, stopRec, isRecording } from './rec.js?v=24';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=24';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=25';
+import { STORY } from './story.js?v=25';
+import { startRec, stopRec, isRecording } from './rec.js?v=25';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=25';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -59,7 +59,7 @@ function monEl(m, idx) {
   if (!m) return '<div class="mon"></div>';
   const d = DEX.dex[m.species]; if (!d) return '<div class="mon"></div>';
   const hp = m.maxhp ? Math.round(100 * m.hp / m.maxhp) : 100;
-  const dead = isDeadMet(m.met);
+  const dead = isDeadMet(pairKey(m));
   return `<div class="mon${m.hp === 0 || dead ? ' dead' : ''}${dead ? ' rip' : ''}${m.special ? ' sp' : ''}" data-nat="${d.d}" data-idx="${idx}" style="${sprStyle(d.d, 28)}"><div class="hp"><i style="width:${hp}%"></i></div></div>`;
 }
 
@@ -360,7 +360,7 @@ async function poll() {
 // ---------- Soul-Link-Sperre: markierte (tote) Pokémon im Team = keine Kämpfe ----------
 let guardWasBattle = false;
 function guardDead(last) {
-  const dead = last.party.filter((m) => m && isDeadMet(m.met)).map((m) => (DEX.dex[m.species] || {}).n || '?');
+  const dead = last.party.filter((m) => m && isDeadMet(pairKey(m))).map((m) => (DEX.dex[m.species] || {}).n || '?');
   const bar = $('#ripBar');
   if (dead.length) { bar.innerHTML = `☠ ${esc(dead.join(', '))} im Team · erst in die Box legen, bis dahin keine Kämpfe`; bar.classList.remove('hidden'); }
   else bar.classList.add('hidden');
@@ -518,7 +518,7 @@ function renderCap() {
 let PARTNER = null; // { party:[...], loc, badges } kommt im Zweispieler vom Partner
 function alignPairs(mine, theirs) {
   const out = [null, null, null, null, null, null], used = new Set();
-  mine.forEach((m, i) => { if (!m) return; const j = theirs.findIndex((t, k) => t && !used.has(k) && t.met === m.met); if (j >= 0) { out[i] = theirs[j]; used.add(j); } });
+  mine.forEach((m, i) => { if (!m) return; const j = theirs.findIndex((t, k) => t && !used.has(k) && pairKey(t) === pairKey(m)); if (j >= 0) { out[i] = theirs[j]; used.add(j); } });
   theirs.forEach((t, k) => { if (t && !used.has(k)) { const f = out.findIndex((x, i) => !x && !mine[i]); const g = f >= 0 ? f : out.findIndex((x) => !x); if (g >= 0) out[g] = t; } });
   return out;
 }
