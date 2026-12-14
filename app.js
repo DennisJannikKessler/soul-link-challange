@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat } from './chat.js?v=10';
-import { STORY } from './story.js?v=10';
-import { startRec, stopRec, isRecording } from './rec.js?v=10';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=10';
+import { initChat, onNet, isConnected } from './chat.js?v=11';
+import { STORY } from './story.js?v=11';
+import { startRec, stopRec, isRecording } from './rec.js?v=11';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=11';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -123,6 +123,7 @@ async function startGame() {
   $('#myName').textContent = S.me; $('#pName').textContent = S.me === 'Dennis' ? 'Justin' : 'Dennis';
   $('#pwait').textContent = S.players === '2' ? 'Warte auf ' + $('#pName').textContent + ' …' : 'Einzelspieler';
   initChat({ me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', demo: DEMO, peerHost: qs.get('peerhost') });
+  if (S.players === '2' && !DEMO) initSolo();
   initSoul({ game: g, me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast });
   if (DEMO) return startDemo();
   if (GAMES[g].sys === 'nds') { toast('DS-Emulator kommt noch'); return; }
@@ -242,7 +243,9 @@ async function poll() {
     const m = mem(st), y = SYMS[running];
     const party = []; for (let i = 0; i < 6; i++) party.push(decodeMon(m.bytes(y.gPlayerParty + i * 100, 100)));
     const inBattle = (m.u32(y.gMain + 4) & ~1) === (y.BattleMainCB2 & ~1);
-    const enemy = inBattle ? decodeMon(m.bytes(y.gEnemyParty, 100)) : null;
+    const enemyParty = inBattle ? [0, 1, 2, 3, 4, 5].map((i) => decodeMon(m.bytes(y.gEnemyParty + i * 100, 100))).filter(Boolean) : [];
+    const enemy = enemyParty[0] || null;
+    const trainerBattle = inBattle && !!(m.u32(y.gBattleTypeFlags) & 0x8);
     const sb1 = m.u32(y.gSaveBlock1Ptr); let loc = '', badges = 0;
     if (sb1 >= 0x02000000 && sb1 < 0x02040000) {
       loc = MAPS[running][`${m.u8(sb1 + 4)}.${m.u8(sb1 + 5)}`] || '';
@@ -250,9 +253,9 @@ async function poll() {
     }
     if (savedBadges < 0) savedBadges = badges;
     else if (badges > savedBadges && !inBattle) { savedBadges = badges; await setResumePoint(); toast(`Orden ${badges}! Automatisch gesichert`, 3000); }
-    LAST = { party, enemy, loc, badges, inBattle };
+    LAST = { party, enemy, enemyParty, trainerBattle, loc, badges, inBattle };
     checkDeaths(LAST, (sp) => (DEX.dex[sp] || {}).n || '?', (sp) => (DEX.dex[sp] || {}).d || 0);
-    guardDead(LAST);
+    guardDead(LAST); guardSolo(LAST);
     if (S.players === '2') shareState(LAST);
     renderTeams();
   } catch (e) { console.warn('poll', e); }
@@ -267,12 +270,77 @@ function guardDead(last) {
   const started = last.inBattle && !guardWasBattle; guardWasBattle = last.inBattle;
   if (started && dead.length) {
     try { EMU && EMU.pauseGame(); } catch (e) { }
-    $('#blockText').innerHTML = `<b>Kampf nicht erlaubt.</b><br>${esc(dead.join(', '))} ist als tot markiert und noch in deinem Team.<br><br>Flieh aus diesem Kampf (bei Trainern: Kampf zählt nicht) und leg das Pokémon am PC in die Box.`;
-    $('#blockBox').classList.remove('hidden');
-    $('#blockOk').onclick = () => { $('#blockBox').classList.add('hidden'); try { EMU && EMU.resumeGame(); } catch (e) { } };
-    navigator.vibrate && navigator.vibrate([150, 80, 150]);
+    showBlock('⛔', `<b>Kampf nicht erlaubt.</b><br>${esc(dead.join(', '))} ist als tot markiert und noch in deinem Team.<br><br>Flieh aus diesem Kampf und leg das Pokémon am PC in die Box. Bei Trainern: zurück zum letzten Sicherungspunkt.`, [['Verstanden', () => { $('#blockBox').classList.add('hidden'); try { EMU && EMU.resumeGame(); } catch (e) { } }]]);
   }
 }
+
+// ---------- Solo-Zeit im Zweispieler ----------
+// Ist der Partner offline, darf man 30 Minuten allein spielen (Training, Fangen, normale Trainer).
+// Arena-, Rivalen-, Top-4/Champion- und Giovanni-Kämpfe gehen nur, wenn beide online sind.
+const SOLO_MAX = 30 * 60;
+let solo = null;
+function initSolo() {
+  const key = 'slc_solo_' + S.room;
+  solo = { key, sec: +localStorage.getItem(key) || 0, online: isConnected(), blocked: false, wasBattle: false };
+  const partner = $('#pName').textContent;
+  onNet('online', () => {
+    if (solo.online) return; solo.online = true; solo.sec = 0; localStorage.setItem(key, '0');
+    toast(`🟢 ${partner} ist jetzt online!`, 4000); pingSound(); navigator.vibrate && navigator.vibrate([120, 60, 120]);
+    notify(`${partner} ist jetzt online`, 'Ihr könnt zusammen weiterspielen.');
+    if (solo.blocked) { solo.blocked = false; $('#blockBox').classList.add('hidden'); try { EMU && EMU.resumeGame(); } catch (e) { } }
+    soloUi();
+  });
+  onNet('offline', () => { solo.online = false; toast(`${partner} ist offline. Ihr habt ${Math.max(0, Math.ceil((SOLO_MAX - solo.sec) / 60))} Min Solo-Zeit.`, 4000); soloUi(); });
+  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { }
+  setInterval(() => {
+    if (!running || solo.online || document.hidden || panelMode === 'report' || solo.blocked) return soloUi();
+    solo.sec++; if (solo.sec % 10 === 0) localStorage.setItem(key, String(solo.sec));
+    if (solo.sec >= SOLO_MAX) {
+      solo.blocked = true; localStorage.setItem(key, String(solo.sec));
+      try { EMU && EMU.pauseGame(); } catch (e) { }
+      showBlock('⏸', `<b>Solo-Zeit vorbei.</b><br>Ihr dürft höchstens 30 Minuten allein spielen. Das Spiel geht weiter, sobald ${esc(partner)} online ist. Der Chat funktioniert weiter.`, [['Okay', () => $('#blockBox').classList.add('hidden')]]);
+    }
+    soloUi();
+  }, 1000);
+  soloUi();
+}
+function soloUi() {
+  if (!solo) return; const partner = $('#pName').textContent, el = $('#pwait');
+  if (solo.online) { el.textContent = `${partner} ist online 🟢`; return; }
+  const left = Math.max(0, SOLO_MAX - solo.sec);
+  el.innerHTML = `${esc(partner)} offline<br><small>Solo noch ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · keine Arena-/Story-Kämpfe</small>`;
+}
+function bossFight(last) {
+  if (!last.trainerBattle) return null;
+  const game = running || 'fr', tab = RULES.find((t) => t.title === GAMES[game].tab); if (!tab) return null;
+  const nats = new Set(last.enemyParty.map((m) => (DEX.dex[m.species] || {}).d));
+  if (game === 'fr' && [4, 5, 6].some((n) => nats.has(n))) return 'Rivalenkampf';
+  for (const sec of tab.secs) {
+    const lines = /^Orden \d/.test(sec.title) ? [sec.lines[0] || ''] : /^Top 4/.test(sec.title) ? sec.lines.map((l) => l.replace(/^-?\s*[^:]+:\s*/, '')) : [];
+    for (const line of lines) {
+      const team = parseTeam(line.replace(/^-\s*/, '')).map((p) => p.nat).filter(Boolean);
+      const hit = team.filter((n) => nats.has(n)).length;
+      if (team.length && hit >= Math.min(3, team.length)) return /^Orden/.test(sec.title) ? 'Arena-/Boss-Kampf' : 'Top-4-/Champion-Kampf';
+    }
+  }
+  return null;
+}
+function guardSolo(last) {
+  if (!solo) return;
+  const started = last.inBattle && !solo.wasBattle; solo.wasBattle = last.inBattle;
+  if (!started || solo.online) return;
+  const kind = bossFight(last); if (!kind) return;
+  try { EMU && EMU.pauseGame(); } catch (e) { }
+  const partner = $('#pName').textContent;
+  showBlock('⛔', `<b>${kind} nur zusammen.</b><br>${esc(partner)} ist gerade offline. Arena-, Rivalen- und Story-Kämpfe macht ihr gemeinsam.<br><br>Du gehst zurück zu deinem letzten Sicherungspunkt.`, [['Zurück zum letzten Sichern', () => { $('#blockBox').classList.add('hidden'); let ok = false; try { ok = EMU.loadAutoSaveState(); } catch (e) { } try { EMU.resumeGame(); } catch (e) { } toast(ok === false ? 'Kein Sicherungspunkt gefunden' : 'Zurück am letzten Sicherungspunkt', 3000); }]]);
+}
+function showBlock(icon, html, buttons) {
+  const box = $('#blockBox'); box.querySelector('.skull').textContent = icon; $('#blockText').innerHTML = html;
+  const ok = $('#blockOk'); ok.textContent = buttons[0][0]; ok.onclick = buttons[0][1];
+  box.classList.remove('hidden'); navigator.vibrate && navigator.vibrate([150, 80, 150]);
+}
+function pingSound() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.type = 'triangle'; const t = a.currentTime; o.frequency.setValueAtTime(660, t); o.frequency.setValueAtTime(990, t + .12); g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.001, t + .35); o.start(t); o.stop(t + .36); } catch (e) { } }
+async function notify(title, body) { try { if (!window.Notification || Notification.permission !== 'granted') return; const r = await navigator.serviceWorker?.getRegistration(); if (r && r.showNotification) r.showNotification(title, { body, icon: 'icon-192.png' }); else new Notification(title, { body }); } catch (e) { } }
 
 // ---------- Nächste Arena: Cap + Team im schwarzen Rand ----------
 let NAT = null;

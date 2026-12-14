@@ -8,7 +8,9 @@ const hhmm = (ts) => new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit',
 let C = null; // Zustand
 // Allgemeine Datenverbindung für andere Teile der App (Teams, Tode ...)
 const HANDLERS = {};
-export function onNet(type, fn) { HANDLERS[type] = fn; }
+export function onNet(type, fn) { (HANDLERS[type] = HANDLERS[type] || []).push(fn); }
+function emit(type, d) { for (const fn of HANDLERS[type] || []) { try { fn(d); } catch (e) { console.warn(e); } } }
+export const isConnected = () => !!(C && C.conn && C.conn.open);
 export function netSend(obj) { try { if (C && C.conn && C.conn.open) { C.conn.send(obj); return true; } } catch (e) { } return false; }
 
 export function initChat({ me, partner, room, demo, peerHost }) {
@@ -65,7 +67,8 @@ function flush() { // nicht gesendete Nachrichten nachschicken, sobald verbunden
 
 function receive(d) {
   if (!d) return;
-  if (HANDLERS[d.t]) { try { HANDLERS[d.t](d); } catch (e) { console.warn(e); } return; }
+  C.lastSeen = Date.now(); if (d.t === 'ping') return;
+  if (HANDLERS[d.t]) { emit(d.t, d); return; }
   if (d.t === 'ack') { const m = C.msgs.find((x) => x.id === d.id); if (m) { m.sent = true; store(); render(); } return; }
   if (d.t !== 'chat' && d.t !== 'voice') return;
   C.conn && C.conn.send({ t: 'ack', id: d.id });
@@ -156,11 +159,11 @@ function connect(peerHost) {
   const take = (conn) => {
     if (C.conn && C.conn !== conn && C.conn.open) try { C.conn.close(); } catch (e) { }
     C.conn = conn;
-    conn.on('open', () => { status('verbunden ✓'); flush(); try { conn.send({ t: 'hello' }); } catch (e) { } HANDLERS.hello && HANDLERS.hello(); });
+    conn.on('open', () => { C.lastSeen = Date.now(); status('verbunden ✓'); flush(); try { conn.send({ t: 'hello' }); } catch (e) { } emit('hello'); emit('online'); });
     conn.on('data', receive);
-    conn.on('close', () => { if (C.conn === conn) { C.conn = null; status('getrennt, verbinde neu …'); } });
+    conn.on('close', () => { if (C.conn === conn) { C.conn = null; status('getrennt, verbinde neu …'); emit('offline'); } });
     conn.on('error', () => { });
-    if (conn.open) { status('verbunden ✓'); flush(); HANDLERS.hello && HANDLERS.hello(); }
+    if (conn.open) { status('verbunden ✓'); flush(); emit('hello'); emit('online'); }
   };
   const start = () => {
     status('verbinde …');
@@ -175,6 +178,11 @@ function connect(peerHost) {
     });
   };
   start();
+  setInterval(() => { // Lebenszeichen: iOS meldet ein Schließen oft nicht, deshalb ping + Zeitlimit
+    if (!C.conn || !C.conn.open) return;
+    try { C.conn.send({ t: 'ping' }); } catch (e) { }
+    if (C.lastSeen && Date.now() - C.lastSeen > 20000) { const c = C.conn; C.conn = null; try { c.close(); } catch (e) { } status('getrennt, verbinde neu …'); emit('offline'); }
+  }, 5000);
   setInterval(() => { // regelmäßig versuchen, den Partner zu erreichen
     const p = C.peer; if (!p || p.destroyed || !p.open) return;
     if (!C.conn || !C.conn.open) take(p.connect(theirId, { reliable: true }));
