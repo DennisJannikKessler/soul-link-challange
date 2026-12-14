@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected } from './chat.js?v=14';
-import { STORY } from './story.js?v=14';
-import { startRec, stopRec, isRecording } from './rec.js?v=14';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=14';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=15';
+import { STORY } from './story.js?v=15';
+import { startRec, stopRec, isRecording } from './rec.js?v=15';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=15';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -140,7 +140,7 @@ async function startGame() {
   $('#myName').textContent = S.me; $('#pName').textContent = S.me === 'Dennis' ? 'Justin' : 'Dennis';
   $('#pwait').textContent = S.players === '2' ? 'Warte auf ' + $('#pName').textContent + ' …' : 'Einzelspieler';
   initChat({ me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', demo: DEMO, peerHost: qs.get('broker') });
-  if (S.players === '2' && !DEMO) initSolo();
+  if (S.players === '2' && !DEMO) { initSolo(); initCoop(); }
   initSoul({ game: g, me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast });
   if (DEMO) return startDemo();
   if (GAMES[g].sys === 'nds') { toast('DS-Emulator kommt noch'); return; }
@@ -294,6 +294,25 @@ function guardDead(last) {
   }
 }
 
+// ---------- Gemeinsam speichern/laden (Zweispieler, beide online) ----------
+// Sichern/Schnellspeichern sichert beide Spiele ohne Nachfrage. Schnellladen nur nach OK des anderen.
+// Im Solo (Partner offline) gilt alles nur fürs eigene Spiel.
+const coop = () => S.players === '2' && isConnected();
+function initCoop() {
+  const partner = () => $('#pName').textContent;
+  onNet('jsave', async () => { if (!EMU) return; await setResumePoint(); await backupSave(); toast(`${partner()} hat gesichert, dein Spiel wurde mitgesichert`, 3000); });
+  onNet('jqsave', () => { if (!EMU) return; EMU.saveStateSlot(1, 0); toast(`${partner()} hat schnellgespeichert, dein Spiel auch`, 3000); });
+  onNet('jqload_req', () => {
+    if (!EMU) return;
+    try { EMU.pauseGame(); } catch (e) { }
+    showBlock('↩', `<b>${esc(partner())} möchte zurückladen.</b><br>Ihr springt beide zu eurem letzten Schnellspeicher. Einverstanden?`, [['Ja, beide zurückladen', () => { $('#blockBox').classList.add('hidden'); const ok = EMU.loadStateSlot(1, 0); try { EMU.resumeGame(); } catch (e) { } netSend({ t: 'jqload_ok' }); toast(ok === false ? 'Kein Schnellspeicher bei dir' : 'Zurückgeladen', 3000); }]]);
+    addNo(() => { $('#blockBox').classList.add('hidden'); try { EMU.resumeGame(); } catch (e) { } netSend({ t: 'jqload_no' }); });
+  });
+  onNet('jqload_ok', () => { if (!EMU) return; const ok = EMU.loadStateSlot(1, 0); toast(ok === false ? 'Kein Schnellspeicher bei dir' : `${partner()} hat zugestimmt, beide zurückgeladen`, 3000); });
+  onNet('jqload_no', () => toast(`${partner()} will nicht zurückladen`, 3000));
+}
+function addNo(fn) { let b = $('#blockNo'); if (!b) { b = document.createElement('button'); b.id = 'blockNo'; b.className = 'no'; $('#blockBox').appendChild(b); } b.textContent = 'Nein'; b.classList.remove('hidden'); b.onclick = fn; }
+
 // ---------- Solo-Zeit im Zweispieler ----------
 // Ist der Partner offline, darf man 30 Minuten allein spielen (Training, Fangen, normale Trainer).
 // Arena-, Rivalen-, Top-4/Champion- und Giovanni-Kämpfe gehen nur, wenn beide online sind.
@@ -356,7 +375,7 @@ function guardSolo(last) {
   showBlock('⛔', `<b>${kind} nur zusammen.</b><br>${esc(partner)} ist gerade offline. Arena-, Rivalen- und Story-Kämpfe macht ihr gemeinsam.<br><br>Du gehst zurück zu deinem letzten Sicherungspunkt.`, [['Zurück zum letzten Sichern', () => { $('#blockBox').classList.add('hidden'); let ok = false; try { ok = EMU.loadAutoSaveState(); } catch (e) { } try { EMU.resumeGame(); } catch (e) { } toast(ok === false ? 'Kein Sicherungspunkt gefunden' : 'Zurück am letzten Sicherungspunkt', 3000); }]]);
 }
 function showBlock(icon, html, buttons) {
-  const box = $('#blockBox'); box.querySelector('.skull').textContent = icon; $('#blockText').innerHTML = html;
+  const box = $('#blockBox'); $('#blockNo') && $('#blockNo').classList.add('hidden'); box.querySelector('.skull').textContent = icon; $('#blockText').innerHTML = html;
   const ok = $('#blockOk'); ok.textContent = buttons[0][0]; ok.onclick = buttons[0][1];
   box.classList.remove('hidden'); navigator.vibrate && navigator.vibrate([150, 80, 150]);
 }
@@ -676,12 +695,12 @@ function bindUi() {
   $('#bCall').onclick = () => { const t = localStorage.getItem('slc_tg'); if (t) location.href = 'https://t.me/' + t; else toast('Anruf-Knopf: im Zweispieler mit Telegram verbunden'); };
   $('#bRec').onclick = () => { if (isRecording()) stopRec(toast); else if (!EMU) toast('Erst ein Spiel starten'); else startRec(toast); };
   $('#recBadge').onclick = () => stopRec(toast);
-  $('#bSave').onclick = async () => { await setResumePoint(); await backupSave(); toast(EMU ? 'Gesichert: hier geht es beim nächsten Öffnen weiter' : 'Noch kein Spiel geladen'); };
+  $('#bSave').onclick = async () => { if (!EMU) return toast('Noch kein Spiel geladen'); await setResumePoint(); await backupSave(); const both = coop() && netSend({ t: 'jsave' }); toast(both ? `Gesichert, ${$('#pName').textContent} wurde mitgesichert` : 'Gesichert: hier geht es beim nächsten Öffnen weiter', 3000); };
   $('#bMenu').onclick = () => $('#menu').classList.toggle('hidden');
   $('#menu').onclick = async (e) => {
     const a = e.target.dataset.act; if (!a) return; $('#menu').classList.add('hidden');
-    if (a === 'qsave') { if (EMU) { EMU.saveStateSlot(1, 0); toast('Schnell gespeichert'); } else toast('Noch kein Spiel geladen'); }
-    if (a === 'qload') { if (EMU) { const ok = EMU.loadStateSlot(1, 0); toast(ok === false ? 'Noch kein Schnellspeicher' : 'Schnell geladen'); } else toast('Noch kein Spiel geladen'); }
+    if (a === 'qsave') { if (EMU) { EMU.saveStateSlot(1, 0); const both = coop() && netSend({ t: 'jqsave' }); toast(both ? 'Schnell gespeichert, beide Spiele' : 'Schnell gespeichert'); } else toast('Noch kein Spiel geladen'); }
+    if (a === 'qload') { if (!EMU) toast('Noch kein Spiel geladen'); else if (coop()) { netSend({ t: 'jqload_req' }); toast(`Frage ${$('#pName').textContent}, ob ihr beide zurückladet …`, 4000); } else { const ok = EMU.loadStateSlot(1, 0); toast(ok === false ? 'Noch kein Schnellspeicher' : 'Schnell geladen'); } }
     if (a === 'speed') { const L = [2.5, 1, 1.5, 2, 3, 4]; S.speed = L[(L.indexOf(S.speed) + 1) % L.length]; saveS(); if (EMU) applySpeed(); $('#menu [data-act=speed]').textContent = 'Tempo: x' + String(S.speed).replace('.', ','); toast('Tempo x' + String(S.speed).replace('.', ',')); }
     if (a === 'export') exportSave();
     if (a === 'import') pickFile('.sav', (f) => EMU && EMU.uploadSaveOrSaveState(f, () => { toast('Importiert, Spiel startet neu'); EMU.quickReload(); }));
