@@ -168,11 +168,11 @@ function connect(peerHost) {
   const start = () => {
     status('verbinde …');
     const peer = new Peer(myId, opts); C.peer = peer;
-    peer.on('open', () => status('warte auf ' + C.partner + ' …'));
+    peer.on('open', () => status('Server ok, warte auf ' + C.partner + ' …'));
     peer.on('connection', take);
     peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { } });
     peer.on('error', (e) => {
-      if (e.type === 'unavailable-id') { status('Raum schon offen (anderes Gerät?), neuer Versuch …'); peer.destroy(); setTimeout(start, 8000); }
+      if (e.type === 'unavailable-id') { status(`„${C.me}“ ist im Raum schon belegt. Hat dein Partner auch „${C.me}“ gewählt? Neuer Versuch …`); peer.destroy(); setTimeout(start, 8000); }
       else if (e.type === 'peer-unavailable') { /* Partner noch nicht online */ }
       else status('Verbindungsproblem, neuer Versuch …');
     });

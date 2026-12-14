@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected } from './chat.js?v=12';
-import { STORY } from './story.js?v=12';
-import { startRec, stopRec, isRecording } from './rec.js?v=12';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=12';
+import { initChat, onNet, isConnected } from './chat.js?v=13';
+import { STORY } from './story.js?v=13';
+import { startRec, stopRec, isRecording } from './rec.js?v=13';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=13';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -156,6 +156,9 @@ async function startGame() {
     emu.FS.writeFile(path, rom);
     if (!emu.loadGame(path)) throw new Error('Spiel konnte nicht starten');
     running = g;
+    // iPhone: Emulator-Canvas behält feste Pixelgröße, sonst zeichnet er nur in eine Ecke
+    const cv = $('#canvas'), cw = cv.width, ch = cv.height;
+    setInterval(() => { if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } }, 500);
     applySpeed();
     setInterval(poll, 2000);
     setInterval(backupSave, 10000);
@@ -325,7 +328,8 @@ function soloUi() {
   if (!solo) return; const partner = $('#pName').textContent, el = $('#pwait');
   if (solo.online) { el.textContent = `${partner} ist online 🟢`; return; }
   const left = Math.max(0, SOLO_MAX - solo.sec);
-  el.innerHTML = `${esc(partner)} offline<br><small>Solo noch ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · keine Arena-/Story-Kämpfe</small>`;
+  const st = ($('#chatStat').textContent || '').replace('✓', '');
+  el.innerHTML = `${esc(partner)} offline<br><small>${esc(st)}</small><br><small>Solo noch ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · keine Arena-/Story-Kämpfe</small>`;
 }
 function bossFight(last) {
   if (!last.trainerBattle) return null;
