@@ -238,7 +238,12 @@ async function connect(brokerOverride) {
     if (upCount()) conn.send({ t: 'ping' });
     if (conn.open && Date.now() - (C.lastSeen || 0) > 20000) goOffline();
   }, 5000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return; clients.forEach((c, i) => { if (!c || !c.connected) { if (c) { c._retry = true; try { c.end(true); } catch (e) { } } start(i); } }); });
+  // iPhone legt die Verbindung im Hintergrund still (z. B. beim Wechsel in eine andere App) und merkt es oft nicht.
+  // Deshalb beim Zurückkommen immer frisch verbinden und sich neu melden.
+  const fresh = () => { clients.forEach((c, i) => { if (c) { c._retry = true; try { c.end(true); } catch (e) { } clients[i] = null; } start(i); }); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh(); });
+  addEventListener('pageshow', (e) => { if (e.persisted) fresh(); });
+  addEventListener('online', fresh);
 }
 
 // ---------- Demo für Vorschaubilder ----------

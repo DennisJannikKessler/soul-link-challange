@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=19';
-import { STORY } from './story.js?v=19';
-import { startRec, stopRec, isRecording } from './rec.js?v=19';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=19';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=20';
+import { STORY } from './story.js?v=20';
+import { startRec, stopRec, isRecording } from './rec.js?v=20';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=20';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
