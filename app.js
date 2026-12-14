@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=29';
-import { STORY } from './story.js?v=29';
-import { startRec, stopRec, isRecording } from './rec.js?v=29';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=29';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=30';
+import { STORY } from './story.js?v=30';
+import { startRec, stopRec, isRecording } from './rec.js?v=30';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=30';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -59,7 +59,7 @@ function monEl(m, idx) {
   if (!m) return '<div class="mon"></div>';
   const d = DEX.dex[m.species]; if (!d) return '<div class="mon"></div>';
   const hp = m.maxhp ? Math.round(100 * m.hp / m.maxhp) : 100;
-  const dead = isDeadMet(pairKey(m));
+  const dead = isDeadMet(pairKey(m)) || (idx !== undefined && !String(idx).startsWith('p') && unpaired(m));
   return `<div class="mon${m.hp === 0 || dead ? ' dead' : ''}${dead ? ' rip' : ''}${m.special ? ' sp' : ''}" data-nat="${d.d}" data-idx="${idx}" style="${sprStyle(d.d, 28)}"><div class="hp"><i style="width:${hp}%"></i></div></div>`;
 }
 
@@ -375,7 +375,8 @@ async function poll() {
     const enemy0 = decodeMon(m.bytes(y.gEnemyParty, 100));
     const sb2 = m.u32(y.gSaveBlock2Ptr); let owned = 0;
     if (sb2 >= 0x02000000 && sb2 < 0x02040000) for (const x of m.bytes(sb2 + 0x28, 52)) { let v = x; while (v) { owned += v & 1; v >>= 1; } }
-    LAST = { party, enemy, enemyParty, trainerBattle, loc, badges, inBattle, enemy0, owned };
+    const routeBits = sb1 >= 0x02000000 && sb1 < 0x02040000 ? [0, 1, 2, 3, 4, 5, 6].map((i) => m.u16(sb1 + 0x1000 + (0x92 + i) * 2)) : null;
+    LAST = { party, enemy, enemyParty, trainerBattle, loc, badges, inBattle, enemy0, owned, routeBits };
     trackRoutes(LAST); LAST.routes = getRoutes();
     checkDeaths(LAST, (sp) => (DEX.dex[sp] || {}).n || '?', (sp) => (DEX.dex[sp] || {}).d || 0);
     guardDead(LAST); guardSolo(LAST);
@@ -387,25 +388,39 @@ async function poll() {
 const routesKey = () => `slc_routes_${saveBase(running)}`;
 function getRoutes() { try { return JSON.parse(localStorage.getItem(routesKey()) || '{}'); } catch (e) { return {}; } }
 let routePend = null, routeWasBattle = false;
+// Das Spiel merkt sich selbst, welches Gebiet verbraucht ist (VAR 0x4092-0x4098, ein Bit pro Fangort ab 88).
+// Ohne Pokébälle oder bei Shinys setzt es kein Bit. Die App zählt nur, was das Spiel zählt.
 function trackRoutes(last) {
   const start = last.inBattle && !routeWasBattle, end = !last.inBattle && routeWasBattle; routeWasBattle = last.inBattle;
-  if (start && !last.trainerBattle && last.enemy && last.loc && !getRoutes()[last.loc]) {
-    routePend = { loc: last.loc, species: last.enemy.species, level: last.enemy.level, owned: last.owned, party: last.party.filter(Boolean).length, hp: last.enemy.hp };
-  }
+  if (!last.routeBits) return;
+  if (start && !last.trainerBattle && last.enemy) routePend = { bits: last.routeBits.slice(), species: last.enemy.species, level: last.enemy.level, owned: last.owned, party: last.party.filter(Boolean).length, hp: last.enemy.hp };
   if (last.inBattle && routePend && last.enemy) routePend.hp = last.enemy.hp;
+  // gezählt wird im Spiel schon beim Kampfbeginn: neues Bit gegenüber dem Stand davor suchen
+  if (routePend && !routePend.idx) for (let i = 0; i < 7 * 16; i++) { const w = i >> 4, bit = 1 << (i & 15); if ((last.routeBits[w] & bit) && !(routePend.bits[w] & bit)) { routePend.idx = i + 1; break; } }
   if (end && routePend) {
-    const p = routePend; routePend = null;
+    const p = routePend; routePend = null; if (!p.idx) return; // Spiel hat die Begegnung nicht gezählt (keine Bälle, Shiny, Gebiet schon verbraucht)
+    const loc = metName(running, 88 + p.idx - 1);
     const caught = last.owned > p.owned || last.party.filter(Boolean).length > p.party;
     const result = caught ? 'gefangen' : (p.hp === 0 || (last.enemy0 && last.enemy0.hp === 0)) ? 'besiegt' : 'geflohen';
-    const R = getRoutes(); R[p.loc] = { species: p.species, level: p.level, result, ts: Date.now() }; localStorage.setItem(routesKey(), JSON.stringify(R));
+    const R = getRoutes(); R[loc] = { species: p.species, level: p.level, result, ts: Date.now() }; localStorage.setItem(routesKey(), JSON.stringify(R));
     const n = (DEX.dex[p.species] || {}).n || '?';
-    toast(`${p.loc}: erste Begegnung ${n} ${result}${result === 'gefangen' ? '' : '. Hier darfst du nichts mehr fangen.'}`, 4000);
+    toast(`${loc}: erste Begegnung ${n} ${result}${result === 'gefangen' ? '' : '. Hier darfst du nichts mehr fangen.'}`, 4000);
   }
+  // Einträge, die das Spiel nicht als verbraucht kennt (z. B. Flucht ohne Bälle aus älterer App-Version), entfernen
+  const R = getRoutes(); let ch = false;
+  for (const k of Object.keys(R)) { let ok = false; for (let i = 0; i < 112 && !ok; i++) if ((last.routeBits[i >> 4] & (1 << (i & 15))) && metName(running, 88 + i) === k) ok = true; if (!ok) { delete R[k]; ch = true; } }
+  if (ch) localStorage.setItem(routesKey(), JSON.stringify(R));
+}
+// Soul Link: Hat der Partner auf dem Fangort meines Pokémon nichts gefangen, hat es keinen Partner und darf nicht kämpfen
+function unpaired(m) {
+  if (S.players !== '2' || !m || !PARTNER || !PARTNER.routes) return false;
+  const r = PARTNER.routes[metName(running || 'fr', m.met)];
+  return !!(r && r.result !== 'gefangen');
 }
 // ---------- Soul-Link-Sperre: markierte (tote) Pokémon im Team = keine Kämpfe ----------
 let guardWasBattle = false;
 function guardDead(last) {
-  const dead = last.party.filter((m) => m && isDeadMet(pairKey(m))).map((m) => (DEX.dex[m.species] || {}).n || '?');
+  const dead = last.party.filter((m) => m && (isDeadMet(pairKey(m)) || unpaired(m))).map((m) => ((DEX.dex[m.species] || {}).n || '?') + (unpaired(m) && !isDeadMet(pairKey(m)) ? ' (ohne Partner)' : ''));
   const bar = $('#ripBar');
   if (dead.length) { bar.innerHTML = `☠ ${esc(dead.join(', '))} im Team · erst in die Box legen, bis dahin keine Kämpfe`; bar.classList.remove('hidden'); }
   else bar.classList.add('hidden');
