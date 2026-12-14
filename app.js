@@ -1,7 +1,7 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat } from './chat.js?v=7';
-import { STORY } from './story.js?v=7';
-import { startRec, stopRec, isRecording } from './rec.js?v=7';
+import { initChat } from './chat.js?v=8';
+import { STORY } from './story.js?v=8';
+import { startRec, stopRec, isRecording } from './rec.js?v=8';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -129,7 +129,7 @@ async function startGame() {
     const emu = await ensureEmu();
     const p = emu.filePaths();
     // Einzel- und Zweispieler haben getrennte Spielstände (eigener Dateiname = eigener Speicher + Auto-Schnappschuss)
-    const file = S.players === '2' ? GAMES[g].file.replace('.', '_zwei.') : GAMES[g].file;
+    const file = GAMES[g].file.replace('.', S.players === '2' ? '_zwei.' : '_einzel.'); // beide ab 14.12. neu, alte Stände (fr.gba) bleiben unbenutzt
     const path = p.gamePath + '/' + file;
     try { emu.FS.unlink(path); } catch (e) { }
     emu.FS.writeFile(path, rom);
@@ -303,7 +303,7 @@ async function backupSave() {
     const s = EMU.getSave(); if (!s) return;
     const h = s.length + ':' + s.reduce((a, b, i) => (a + b * (i % 251 + 1)) % 1000000007, 0);
     if (h === lastSaveHash) return; lastSaveHash = h;
-    await dbPut('backup', running + (S.players === '2' ? '_zwei' : '') + ':' + (Math.floor(Date.now() / 20000) % 5), { t: Date.now(), data: s.slice() }); // 5 rotierende Kopien
+    await dbPut('backup', running + (S.players === '2' ? '_zwei' : '_einzel') + ':' + (Math.floor(Date.now() / 20000) % 5), { t: Date.now(), data: s.slice() }); // 5 rotierende Kopien
   } catch (e) { }
 }
 function exportSave() {
