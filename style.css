@@ -305,3 +305,6 @@ details summary{font-weight:800;font-size:13.5px;padding:4px 0;cursor:pointer}
 
 .partner.big{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 6px);width:100vw;height:auto;z-index:60;border-width:3px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
 .partner{cursor:pointer}
+
+.routes td{vertical-align:middle}
+.rmon{display:inline-block;width:28px;height:28px;vertical-align:middle;image-rendering:pixelated}

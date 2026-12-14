@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=26';
-import { STORY } from './story.js?v=26';
-import { startRec, stopRec, isRecording } from './rec.js?v=26';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=26';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=27';
+import { STORY } from './story.js?v=27';
+import { startRec, stopRec, isRecording } from './rec.js?v=27';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=27';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -351,12 +351,35 @@ async function poll() {
     if (sb1 >= 0x02000000 && sb1 < 0x02040000) await checkSeed(m, y, sb1, party, inBattle);
     if (savedBadges < 0) savedBadges = badges;
     else if (badges > savedBadges && !inBattle) { savedBadges = badges; await setResumePoint(); toast(`Orden ${badges}! Automatisch gesichert`, 3000); }
-    LAST = { party, enemy, enemyParty, trainerBattle, loc, badges, inBattle };
+    const enemy0 = decodeMon(m.bytes(y.gEnemyParty, 100));
+    const sb2 = m.u32(y.gSaveBlock2Ptr); let owned = 0;
+    if (sb2 >= 0x02000000 && sb2 < 0x02040000) for (const x of m.bytes(sb2 + 0x28, 52)) { let v = x; while (v) { owned += v & 1; v >>= 1; } }
+    LAST = { party, enemy, enemyParty, trainerBattle, loc, badges, inBattle, enemy0, owned };
+    trackRoutes(LAST); LAST.routes = getRoutes();
     checkDeaths(LAST, (sp) => (DEX.dex[sp] || {}).n || '?', (sp) => (DEX.dex[sp] || {}).d || 0);
     guardDead(LAST); guardSolo(LAST);
     if (S.players === '2') shareState(LAST);
     renderTeams();
   } catch (e) { console.warn('poll', e); }
+}
+// ---------- Erste Begegnung pro Route: gefangen / besiegt / geflohen ----------
+const routesKey = () => `slc_routes_${saveBase(running)}`;
+function getRoutes() { try { return JSON.parse(localStorage.getItem(routesKey()) || '{}'); } catch (e) { return {}; } }
+let routePend = null, routeWasBattle = false;
+function trackRoutes(last) {
+  const start = last.inBattle && !routeWasBattle, end = !last.inBattle && routeWasBattle; routeWasBattle = last.inBattle;
+  if (start && !last.trainerBattle && last.enemy && last.loc && !getRoutes()[last.loc]) {
+    routePend = { loc: last.loc, species: last.enemy.species, level: last.enemy.level, owned: last.owned, party: last.party.filter(Boolean).length, hp: last.enemy.hp };
+  }
+  if (last.inBattle && routePend && last.enemy) routePend.hp = last.enemy.hp;
+  if (end && routePend) {
+    const p = routePend; routePend = null;
+    const caught = last.owned > p.owned || last.party.filter(Boolean).length > p.party;
+    const result = caught ? 'gefangen' : (p.hp === 0 || (last.enemy0 && last.enemy0.hp === 0)) ? 'besiegt' : 'geflohen';
+    const R = getRoutes(); R[p.loc] = { species: p.species, level: p.level, result, ts: Date.now() }; localStorage.setItem(routesKey(), JSON.stringify(R));
+    const n = (DEX.dex[p.species] || {}).n || '?';
+    toast(`${p.loc}: erste Begegnung ${n} ${result}${result === 'gefangen' ? '' : '. Hier darfst du nichts mehr fangen.'}`, 4000);
+  }
 }
 // ---------- Soul-Link-Sperre: markierte (tote) Pokémon im Team = keine Kämpfe ----------
 let guardWasBattle = false;
@@ -645,7 +668,7 @@ function catchPlaces(name) {
   return out;
 }
 let repTab = 0, repArg = null, repGame = null;
-const REP_TABS = ['Start', 'Team', 'Kampf', 'Leiter', 'Story', 'Friedhof'];
+const REP_TABS = ['Start', 'Team', 'Kampf', 'Leiter', 'Story', 'Routen', 'Friedhof'];
 const curGame = () => running || S.game || 'fr';
 const bold = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const tyTag = (t) => `<span style="background:${TYPE_COL[t]}">${DEX.types[t]}</span>`;
@@ -667,7 +690,7 @@ function renderReport(idx) {
   const live = LAST && LAST.inBattle && LAST.enemy;
   $('#tabs').innerHTML = REP_TABS.map((t, i) => `<button data-r="${i}" class="${i === repTab ? 'on' : ''}${i === 2 && live ? ' live' : ''}">${t}</button>`).join('');
   $('#tabs').onclick = (e) => { if (e.target.dataset.r) { repTab = +e.target.dataset.r; renderReport(); } };
-  $('#pbody').innerHTML = [repStart, repTeam, repFight, repLeaders, repStory, repGrave][repTab]();
+  $('#pbody').innerHTML = [repStart, repTeam, repFight, repLeaders, repStory, repRoutes, repGrave][repTab]();
   $('#pbody').scrollTop = 0;
   $('#pbody').querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { repTab = +b.dataset.go; renderReport(); });
   $('#pbody').querySelectorAll('[data-mon]').forEach((b) => b.onclick = () => { repArg = +b.dataset.mon; renderReport(); });
@@ -749,9 +772,13 @@ function monDetail(mon, src) {
 // ----- Seite 3: Kampf -----
 function repFight() {
   const g = curGame(), ng = nextGym(g, LAST ? LAST.badges : 0);
-  if (!LAST || !LAST.inBattle || !LAST.enemy) return `<p>Gerade läuft kein Kampf. Sobald du kämpfst, steht hier alles zum Gegner: Typen, Attacken, Schwächen und welches deiner Pokémon am besten passt.</p>` + (ng ? `<p>Nächster großer Kampf: <b>${esc(ng.label)}</b>, Cap ${ng.cap}. Seine Pokémon findest du unter <button class="lnk" data-go="3">Leiter</button>.</p>` : '');
+  if (!LAST || !LAST.inBattle || !LAST.enemy) return `<p>Gerade läuft kein Kampf. Sobald du kämpfst, steht hier alles zum Gegner: Typen, Attacken, Schwächen und welches deiner Pokémon am besten passt.</p>` + (ng ? `<p>Nächster großer Kampf: <b>${esc(ng.label)}</b>, Cap ${ng.cap}. Seine Pokémon findest du unter <button class="lnk" data-go="3">Leiter</button>.</p>` : '') + rivalBox(g);
   const e = LAST.enemy, d = sonderDex(e), est = calcStats(d, e), hpP = e.maxhp ? Math.round(100 * e.hp / e.maxhp) : null;
   let h = `<div class="rep"><div class="spr" data-nat="${d.d}" style="${sprStyle(d.d)}"></div><div><div class="cls">GEGNER IM KAMPF</div><h2 style="margin:2px 0">${esc(d.n)} <small>Lv ${e.level}</small></h2><div class="types">${d.t.map(tyTag).join('')}</div>${e.special ? '<span class="badge">✦ Besonders</span>' : ''}<div class="cls">Fähigkeit: ${esc(d.ab.join(' / '))} · Initiative ca. ${est[5]}</div>${hpP != null ? `<div class="hpbar"><i style="width:${hpP}%;background:${hpP > 50 ? '#3ddc6a' : hpP > 20 ? '#f1c40f' : '#e74c3c'}"></i><span>KP ca. ${hpP}%</span></div>` : ''}</div></div>`;
+  if (LAST.trainerBattle && LAST.enemyParty.length) {
+    const rival = g === 'fr' && LAST.enemyParty.some((m) => [4, 5, 6].includes((DEX.dex[m.species] || {}).d));
+    h += `<h3>${rival ? 'Rivale Blau – sein ganzes Team' : 'Ganzes Team des Trainers'}</h3><div class="lteam">${LAST.enemyParty.map((m) => { const x = DEX.dex[m.species] || {}; return `<div class="lmon${m === e ? ' ace' : ''}"><i data-nat="${x.d}" style="${sprStyle(x.d)}"></i><span>${esc(x.n || '?')}</span><b>${m.level}</b></div>`; }).join('')}</div>`;
+  }
   h += `<h3>Schwächen des Gegners</h3>${weakShort(d.t)}`;
   // Gegner-Attacken
   const party = LAST.party.map((m, i) => [m, i]).filter(([m]) => m && m.hp > 0);
@@ -769,6 +796,17 @@ function repFight() {
   return h;
 }
 
+// Rivalenkämpfe (aus dem Regelbuch): wann, wie viele Pokémon, Ass-Level
+function rivalBox(g) {
+  const tab = RULES.find((t) => t.title === GAMES[g].tab); if (!tab) return '';
+  const sec = tab.secs.find((x) => /^Rivale/.test(x.title)); if (!sec) return '';
+  const line = sec.lines.find((l) => /\|/.test(l)); if (!line) return '';
+  const b = LAST ? LAST.badges : 0, minB = g === 'fr' ? [0, 0, 1, 2, 4, 6, 8] : [];
+  const items = line.replace(/^-\s*/, '').split('|').map((x) => x.trim());
+  let nextShown = false;
+  const rows = items.map((it, i) => { const done = minB.length && i < minB.length - 1 && b > minB[i] && b >= minB[i + 1]; const next = !done && !nextShown; if (next) nextShown = true; return `<li class="${done ? 'cls' : ''}">${next ? '👉 <b>' : ''}${esc(it)}${next ? '</b> (wahrscheinlich als Nächstes)' : ''}</li>`; }).join('');
+  return `<h3>${esc(sec.title)}</h3><ul>${rows}</ul><p class="cls">${esc((sec.lines[0] || '').replace(/^- /, ''))} Im Kampf siehst du hier sein ganzes Team mit Level.</p>`;
+}
 // ----- Seite 4: Leiter & Gegner -----
 function repLeaders() {
   const g = repGame || curGame(), tab = RULES.find((t) => t.title === GAMES[g].tab), mine = g === curGame(), b = mine && LAST ? LAST.badges : -1;
@@ -789,7 +827,20 @@ function repLeaders() {
   return h;
 }
 
-// ----- Seite 6: Friedhof -----
+// ----- Seite 6: Routen (erste Begegnung) -----
+function repRoutes() {
+  const mine = running ? getRoutes() : {}, theirs = (S.players === '2' && PARTNER && PARTNER.routes) || null;
+  const names = [...new Set([...Object.keys(mine), ...Object.keys(theirs || {})])].sort((a, b) => ((mine[a] || theirs[a]).ts) - ((mine[b] || theirs[b]).ts));
+  const ICON = { gefangen: '✅', besiegt: '⚔️', geflohen: '🏃' };
+  const cell = (x) => x ? `<td><i class="rmon" data-nat="${(DEX.dex[x.species] || {}).d || 0}" style="${sprStyle((DEX.dex[x.species] || {}).d || 0)}"></i> ${esc((DEX.dex[x.species] || {}).n || '?')} ${x.level}<br><small>${ICON[x.result] || ''} ${x.result}</small></td>` : '<td class="cls">noch offen</td>';
+  let h = `<p class="cls">Pro Route zählt nur die erste wilde Begegnung. ✅ gefangen, ⚔️ besiegt, 🏃 geflohen. Danach ist die Route verbraucht. Shinys und Geschenke zählen nicht.</p>`;
+  if (!names.length) return h + '<p>Noch keine Begegnung erfasst. Sobald du gegen ein wildes Pokémon kämpfst, steht es hier.</p>';
+  h += `<table class="mv routes"><tr class="cls"><td>Route</td><td>${esc(S.me)}</td>${theirs ? `<td>${esc($('#pName').textContent)}</td>` : ''}</tr>`;
+  h += names.map((n) => `<tr><td><b>${esc(n)}</b></td>${cell(mine[n])}${theirs ? cell(theirs[n]) : ''}</tr>`).join('') + '</table>';
+  return h;
+}
+
+// ----- Seite 7: Friedhof -----
 function repGrave() {
   const g = graveyard();
   const card = (m, who) => m ? `<div class="grave"><i data-nat="${(DEX.dex[m.species] || {}).d || 0}" style="${sprStyle((DEX.dex[m.species] || {}).d || 0)}"></i><b>${esc(m.name)}</b><small>${esc(who)} · Lv ${m.level}</small></div>` : `<div class="grave empty"><b>?</b><small>${esc(who)}</small></div>`;
