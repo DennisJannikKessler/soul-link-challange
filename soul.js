@@ -1,6 +1,6 @@
 // Soul-Link im Zweispieler: Teams austauschen, Tod erkennen, Paar beim Partner mit-töten, Friedhof.
 // Paar = gleicher Fangort (Met-Location-Byte). Daten laufen über die Chat-Verbindung (chat.js).
-import { netSend, onNet } from './chat.js?v=27';
+import { netSend, onNet } from './chat.js?v=28';
 
 const FR_MET = { 88: 'Alabastia', 89: 'Vertania City', 90: 'Marmoria City', 91: 'Azuria City', 92: 'Lavandia', 93: 'Orania City', 94: 'Prismania City', 95: 'Fuchsania City', 96: 'Zinnoberinsel', 97: 'Indigo-Plateau', 98: 'Saffronia City', 99: 'Route 4', 100: 'Route 10' };
 for (let r = 1; r <= 25; r++) FR_MET[100 + r] = 'Route ' + r;
@@ -8,9 +8,9 @@ Object.assign(FR_MET, { 126: 'Vertania-Wald', 127: 'Mondberg', 128: 'M.S. Anne',
 export const metName = (game, met) => (game === 'fr' ? FR_MET[met] : null) || 'Fangort ' + met;
 
 let G = null; // { key, game, me, partner, mode, dead: { [met]: {...} }, onChange }
-export function initSoul({ game, me, partner, room, mode, onChange, toast }) {
+export function initSoul({ game, me, partner, room, mode, onChange, toast, epoch }) {
   const key = `slc_dead_${game}_${room ? 'zwei_' + room : 'einzel'}`;
-  G = { key, game, me, partner, mode, room, onChange, toast, dead: JSON.parse(localStorage.getItem(key) || '{}'), lastSent: '' };
+  G = { key, game, me, partner, mode, room, onChange, toast, epoch: epoch || (() => 0), dead: JSON.parse(localStorage.getItem(key) || '{}'), lastSent: '' };
   G.pkey = `slc_pstate_${game}_${room ? 'zwei_' + room : 'einzel'}`;
   try { G.partnerState = JSON.parse(localStorage.getItem(G.pkey) || 'null'); } catch (e) { }
   onNet('state', (d) => {
@@ -18,9 +18,9 @@ export function initSoul({ game, me, partner, room, mode, onChange, toast }) {
     if (d._old && G.partnerState && (G.partnerState.ts || 0) >= ts) return; // gespeicherter Stand ist älter
     G.partnerState = { ...d, ts }; localStorage.setItem(G.pkey, JSON.stringify(G.partnerState)); G.onChange && G.onChange();
   });
-  onNet('death', (d) => { markDead(d.met, d.mon, d.by, true); bigAlert(d); });
+  onNet('death', (d) => { if (d.ep !== G.epoch()) return; markDead(d.met, d.mon, d.by, true); bigAlert(d); }); // ep = Spielrunde, alte Tode aus einem früheren Spiel ignorieren
   onNet('hello', () => { G.lastSent = ''; sendDeadList(); });
-  onNet('deadlist', (d) => { let ch = false; for (const [met, x] of Object.entries(d.dead || {})) if (!G.dead[met]) { G.dead[met] = x; ch = true; } if (ch) { store(); G.onChange && G.onChange(); } });
+  onNet('deadlist', (d) => { let ch = false; for (const [met, x] of Object.entries(d.dead || {})) if (x && x.ep === G.epoch() && !isDeadMet(met)) { G.dead[met] = x; ch = true; } if (ch) { store(); G.onChange && G.onChange(); } });
   return G;
 }
 const store = () => localStorage.setItem(G.key, JSON.stringify(G.dead));
@@ -31,8 +31,9 @@ export const partnerState = () => G && G.partnerState;
 export const isStarter = (m) => !!(m && (m.sonder || [398, 399, 400].includes(m.species)));
 export const pairKey = (m) => (isStarter(m) ? m.met + 's' : String(m.met));
 const keyMet = (k) => parseInt(k, 10);
-export const isDeadMet = (key) => !!(G && G.dead[key]);
-export const graveyard = () => G ? Object.entries(G.dead).map(([met, x]) => ({ met: keyMet(met), place: metName(G.game, keyMet(met)) + (/s$/.test(met) ? ' (Starter)' : ''), ...x })).sort((a, b) => b.ts - a.ts) : [];
+const live = (x) => !!(x && x.ep && x.ep === G.epoch());
+export const isDeadMet = (key) => !!(G && live(G.dead[key]));
+export const graveyard = () => G ? Object.entries(G.dead).filter(([, x]) => live(x)).map(([met, x]) => ({ met: keyMet(met), place: metName(G.game, keyMet(met)) + (/s$/.test(met) ? ' (Starter)' : ''), ...x })).sort((a, b) => b.ts - a.ts) : [];
 
 // Starter sind im Soft-Modus unsterblich (Dennis: Sonder-Bisasam, Justin: Tanhel-Linie)
 const immortal = (m, natOf) => G.mode === 'soft' && (m.sonder || [374, 375, 376].includes(natOf(m.species)));
@@ -59,16 +60,16 @@ export function checkDeaths(last, nameOf, natOf) {
   for (const m of last.party) if (m && m.hp === 0) fainted.set(m.pid, m);
   const list = [...fainted.values()]; fainted = new Map();
   for (const m of list) {
-    if (immortal(m, natOf) || G.dead[pairKey(m)]) continue;
+    if (immortal(m, natOf) || isDeadMet(pairKey(m))) continue;
     const mon = { species: m.species, name: nameOf(m.species), level: m.level };
     markDead(pairKey(m), mon, G.me, false);
-    netSend({ t: 'death', met: pairKey(m), mon, by: G.me, place: metName(G.game, m.met) });
+    netSend({ t: 'death', ep: G.epoch(), met: pairKey(m), mon, by: G.me, place: metName(G.game, m.met) });
     G.toast && G.toast(`☠ ${mon.name} (${metName(G.game, m.met)}) ist gestorben. ${G.room ? G.partner + ' wurde benachrichtigt.' : ''}`, 5000);
   }
 }
 
 function markDead(met, mon, by, fromPartner) {
-  const x = G.dead[met] || { ts: Date.now(), by };
+  const x = live(G.dead[met]) ? G.dead[met] : { ts: Date.now(), by, ep: G.epoch() };
   if (fromPartner) x.partnerMon = mon; else x.myMon = mon;
   G.dead[met] = x; store(); G.onChange && G.onChange();
 }
