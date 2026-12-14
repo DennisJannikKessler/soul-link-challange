@@ -19,7 +19,9 @@
         if (!this._slcFB && c && c.id === 'canvas' && window.SLC_VPFIX !== false) {
           window.SLC_VP = this._slcVP; vp.call(this, 0, 0, this.drawingBufferWidth, this.drawingBufferHeight);
           const sc = this.isEnabled(this.SCISSOR_TEST); if (sc) this.disable(this.SCISSOR_TEST);
-          const r = orig.apply(this, arguments); if (sc) this.enable(this.SCISSOR_TEST); if (this._slcVP) vp.apply(this, this._slcVP); return r;
+          const r = orig.apply(this, arguments); if (sc) this.enable(this.SCISSOR_TEST); if (this._slcVP) vp.apply(this, this._slcVP);
+          if (window.SLC_AFTERDRAW) { try { window.SLC_AFTERDRAW(this); } catch (e) { } }
+          return r;
         }
         return orig.apply(this, arguments);
       };
@@ -27,7 +29,7 @@
   }
 })();
 </script>
-<script src="mqtt.min.js?v=22"></script>
+<script src="mqtt.min.js?v=23"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -36,7 +38,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Soul-Link-Challenge</title>
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body data-skin="lila">
 
@@ -74,7 +76,7 @@
     <button id="play" class="big">Weiterspielen</button>
     <button id="newgame" class="newgame">Neues Spiel (nur Einzelspieler)</button>
     <p class="hint" id="starthint"></p>
-    <p class="hint" style="opacity:.5;text-align:center">App-Version 22</p>
+    <p class="hint" style="opacity:.5;text-align:center">App-Version 23</p>
   </div>
 </section>
 
@@ -156,6 +158,6 @@
   </div>
 </section>
 <input type="file" id="file" class="hidden">
-<script type="module" src="app.js?v=22"></script>
+<script type="module" src="app.js?v=23"></script>
 </body>
 </html>

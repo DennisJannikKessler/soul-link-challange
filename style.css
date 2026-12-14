@@ -302,3 +302,6 @@ details summary{font-weight:800;font-size:13.5px;padding:4px 0;cursor:pointer}
 
 .resumeinfo{background:rgba(0,0,0,.28);border-radius:12px;padding:8px 12px;margin:6px 0;font-size:13px;line-height:1.45;text-align:left}
 .resumeinfo b{color:#ffd24a}
+
+.partner.big{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 6px);width:100vw;height:auto;z-index:60;border-width:3px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+.partner{cursor:pointer}

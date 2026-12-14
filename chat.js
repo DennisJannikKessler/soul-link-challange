@@ -201,7 +201,11 @@ async function connect(brokerOverride) {
     send: (obj) => {
       const retain = obj.t === 'state' || obj.t === 'deadlist';
       seal(key, { ...obj, _from: me, _id: Math.random().toString(36).slice(2, 10), _ts: Date.now() }).then((b) => {
-        for (const c of clients) if (c && c.connected) { c.publish(topic, b, { qos: 1 }); if (retain) c.publish(rtopic + '/' + obj.t, b, { qos: 1, retain: true }); }
+        let n = 0;
+        for (const c of clients) if (c && c.connected) {
+          if (obj.t === 'frame') { if (n++ < 2) c.publish(topic, b, { qos: 0 }); continue; } // Livebild: nur über 2 Server, darf verloren gehen
+          c.publish(topic, b, { qos: 1 }); if (retain) c.publish(rtopic + '/' + obj.t, b, { qos: 1, retain: true });
+        }
       }).catch(() => { });
     },
   };

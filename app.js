@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=22';
-import { STORY } from './story.js?v=22';
-import { startRec, stopRec, isRecording } from './rec.js?v=22';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=22';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=23';
+import { STORY } from './story.js?v=23';
+import { startRec, stopRec, isRecording } from './rec.js?v=23';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=23';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -144,7 +144,7 @@ async function startGame() {
   $('#myName').textContent = S.me; $('#pName').textContent = S.me === 'Dennis' ? 'Justin' : 'Dennis';
   $('#pwait').textContent = S.players === '2' ? 'Warte auf ' + $('#pName').textContent + ' …' : 'Einzelspieler';
   initChat({ me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', demo: DEMO, peerHost: qs.get('broker') });
-  if (S.players === '2' && !DEMO) { initSolo(); initCoop(); initSeedNet(); }
+  if (S.players === '2' && !DEMO) { initSolo(); initCoop(); initSeedNet(); initLive(); }
   initSoul({ game: g, me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast });
   if (DEMO) return startDemo();
   if (GAMES[g].sys === 'nds') { toast('DS-Emulator kommt noch'); return; }
@@ -371,6 +371,33 @@ function guardDead(last) {
 // Sichern/Schnellspeichern sichert beide Spiele ohne Nachfrage. Schnellladen nur nach OK des anderen.
 // Im Solo (Partner offline) gilt alles nur fürs eigene Spiel.
 const coop = () => S.players === '2' && isConnected();
+// ---------- Partner-Livebild: eigenes Bild klein (240x160 JPEG) ca. 3x pro Sekunde rüberschicken ----------
+function initLive() {
+  const grab = document.createElement('canvas'); grab.width = 240; grab.height = 160; const gx = grab.getContext('2d');
+  let next = 0, busy = false;
+  window.SLC_AFTERDRAW = (gl) => {
+    const now = performance.now(); if (now < next || busy || !isConnected()) return;
+    next = now + 330; busy = true;
+    gx.drawImage(gl.canvas, 0, 0, 240, 160);
+    grab.toBlob((bl) => {
+      if (!bl) { busy = false; return; }
+      const fr = new FileReader(); fr.onload = () => { busy = false; netSend({ t: 'frame', b64: String(fr.result).split(',')[1] }); }; fr.readAsDataURL(bl);
+    }, 'image/jpeg', 0.6);
+  };
+  const pc = $('#pcanvas'), px = pc.getContext('2d'); let last = 0;
+  onNet('frame', async (d) => {
+    if (typeof d.b64 !== 'string' || d.b64.length > 200000) return;
+    try {
+      const bin = Uint8Array.from(atob(d.b64), (c) => c.charCodeAt(0));
+      const bmp = await createImageBitmap(new Blob([bin], { type: 'image/jpeg' }));
+      px.drawImage(bmp, 0, 0, 240, 160); bmp.close && bmp.close();
+      last = Date.now(); $('#pwait').classList.add('hidden');
+    } catch (e) { }
+  });
+  setInterval(() => { if (Date.now() - last > 4000) $('#pwait').classList.remove('hidden'); }, 1000);
+  // Antippen = Partnerbild groß
+  $('#partner').addEventListener('click', () => $('#partner').classList.toggle('big'));
+}
 function initCoop() {
   const partner = () => $('#pName').textContent;
   onNet('jsave', async () => { if (!EMU) return; await setResumePoint(); await backupSave(); toast(`${partner()} hat gesichert, dein Spiel wurde mitgesichert`, 3000); });
