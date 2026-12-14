@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected } from './chat.js?v=11';
-import { STORY } from './story.js?v=11';
-import { startRec, stopRec, isRecording } from './rec.js?v=11';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=11';
+import { initChat, onNet, isConnected } from './chat.js?v=12';
+import { STORY } from './story.js?v=12';
+import { startRec, stopRec, isRecording } from './rec.js?v=12';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName } from './soul.js?v=12';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -76,6 +76,7 @@ function initStart() {
   $('#skins').onclick = (e) => { const k = e.target.dataset.s; if (!k) return; S.skin = k; saveS(); document.body.dataset.skin = k; $('#skins').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === k)); };
   $('#starters').innerHTML = [1, 4, 7].map((n) => `<div data-nat="${n}" style="width:80px;height:80px;${sprStyle(n, 80)}"></div>`).join('');
   $('#play').onclick = startGame;
+  $('#newgame').onclick = newGame;
   $('#room').value = S.room || '';
   $('#room').oninput = () => { S.room = $('#room').value.trim(); saveS(); };
   renderStart();
@@ -90,6 +91,7 @@ async function renderStart() {
   $('#roms').innerHTML = rows.join('');
   $('#roms').onclick = (e) => { const g = e.target.dataset.g; if (!g) return; pickFile('.gba,.nds,.zip', async (f) => { await dbPut('roms', g, new Uint8Array(await f.arrayBuffer())); toast(`${GAMES[g].name} gespeichert`); renderStart(); }); };
   $('#roomOpt').classList.toggle('hidden', S.players !== '2');
+  $('#newgame').textContent = S.players === '2' ? 'Neues Spiel (nur Zweispieler, Raum ' + (S.room || '–') + ')' : 'Neues Spiel (nur Einzelspieler)';
   $('#starthint').textContent = S.players === '2' ? 'Zweispieler: eigener Spielstand, getrennt vom Einzelspieler. Beim ersten Mal startet ein neues Spiel.' : 'Einzelspieler: eigener Spielstand, Challenge allein, Regeln wie Nuzlocke ohne Paare.';
 }
 // iOS kennt .gba/.nds/.sav nicht und graut sie bei einem Filter aus -> kein Filter, Endung selbst prüfen
@@ -117,6 +119,21 @@ async function ensureEmu() {
   try { EMU.toggleInput(false); } catch (e) { }
   return EMU;
 }
+// Spielstand nur des gewählten Modus löschen (Spiel-Speicher, Schnappschüsse, Friedhof, Solo-Zeit)
+const saveBase = (g) => GAMES[g].file.replace(/\.[^.]+$/, '') + (S.players === '2' ? '_zwei' : '_einzel');
+async function newGame() {
+  const g = S.game in GAMES ? S.game : 'fr', modeTxt = S.players === '2' ? 'Zweispieler' : 'Einzelspieler';
+  if (!confirm(`Neues Spiel im ${modeTxt}?\n\nDer ${modeTxt}-Spielstand von ${GAMES[g].name} wird gelöscht. Der andere Modus bleibt unverändert.`)) return;
+  try {
+    const emu = await ensureEmu(), base = saveBase(g), paths = emu.filePaths(); let n = 0;
+    const dirs = new Set(Object.values(paths).filter((x) => typeof x === 'string' && x.startsWith('/')));
+    for (const dir of dirs) { let list = []; try { list = emu.FS.readdir(dir); } catch (e) { continue; } for (const f of list) if (f.startsWith(base + '.') || f.startsWith(base + '_')) { try { emu.FS.unlink(dir + '/' + f); n++; } catch (e) { } } }
+    await emu.FSSync();
+    localStorage.removeItem(`slc_dead_${g}_${S.players === '2' ? 'zwei_' + S.room : 'einzel'}`);
+    if (S.players === '2') localStorage.removeItem('slc_solo_' + S.room);
+    toast(`Neues Spiel bereit (${n} Dateien gelöscht). Jetzt „Weiterspielen“.`, 4000);
+  } catch (e) { toast('Löschen ging nicht: ' + e.message, 5000); }
+}
 async function startGame() {
   const g = S.game in GAMES ? S.game : 'fr';
   show('game');
@@ -133,7 +150,7 @@ async function startGame() {
     const emu = await ensureEmu();
     const p = emu.filePaths();
     // Einzel- und Zweispieler haben getrennte Spielstände (eigener Dateiname = eigener Speicher + Auto-Schnappschuss)
-    const file = GAMES[g].file.replace('.', S.players === '2' ? '_zwei.' : '_einzel.'); // beide ab 14.12. neu, alte Stände (fr.gba) bleiben unbenutzt
+    const file = saveBase(g) + '.' + GAMES[g].file.split('.').pop(); // Einzel/Zwei getrennt
     const path = p.gamePath + '/' + file;
     try { emu.FS.unlink(path); } catch (e) { }
     emu.FS.writeFile(path, rom);
