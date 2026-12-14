@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=31';
-import { STORY } from './story.js?v=31';
-import { startRec, stopRec, isRecording } from './rec.js?v=31';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=31';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=32';
+import { STORY } from './story.js?v=32';
+import { startRec, stopRec, isRecording } from './rec.js?v=32';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, pendingDeath, fightDone, graveyard, metName, pairKey } from './soul.js?v=32';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -378,6 +378,11 @@ async function poll() {
     const routeBits = sb1 >= 0x02000000 && sb1 < 0x02040000 ? [0, 1, 2, 3, 4, 5, 6].map((i) => m.u16(sb1 + 0x1000 + (0x92 + i) * 2)) : null;
     LAST = { party, enemy, enemyParty, trainerBattle, loc, badges, inBattle, enemy0, owned, routeBits };
     trackRoutes(LAST); LAST.routes = getRoutes();
+    // Boss-Kampf (Arena/Rivale/Top 4) merken: Stirbt hier etwas, darf der Partner sein Gegenstück bis zu seinem Kampf gegen denselben Gegner nutzen
+    if (inBattle && !FIGHT.was) { FIGHT.cur = null; if (trainerBattle && bossFight(LAST)) FIGHT.cur = { sig: [...new Set(enemyParty.map((x) => (DEX.dex[x.species] || {}).d))].sort((a, b) => a - b).join('.'), name: BOSSNAME || 'Boss' }; }
+    LAST.fight = inBattle ? FIGHT.cur : null;
+    if (FIGHT.was && !inBattle && FIGHT.cur) { fightDone(FIGHT.cur); FIGHT.cur = null; }
+    FIGHT.was = inBattle;
     checkDeaths(LAST, (sp) => (DEX.dex[sp] || {}).n || '?', (sp) => (DEX.dex[sp] || {}).d || 0);
     guardDead(LAST); guardSolo(LAST);
     await enforceDead(LAST, y);
@@ -414,6 +419,7 @@ function trackRoutes(last) {
 }
 // Tote und Pokémon ohne Partner im Team bekommen außerhalb von Kämpfen 0 KP: so kann das Spiel sie nicht mehr in einen Kampf schicken.
 // Nach dem Pokémon-Center setzt die App sie gleich wieder auf 0.
+const FIGHT = { was: false, cur: null }; let BOSSNAME = '';
 async function enforceDead(last, y) {
   if (last.inBattle) return;
   const w = [];
@@ -431,7 +437,9 @@ let guardWasBattle = false;
 function guardDead(last) {
   const dead = last.party.filter((m) => m && (isDeadMet(pairKey(m)) || unpaired(m))).map((m) => ((DEX.dex[m.species] || {}).n || '?') + (unpaired(m) && !isDeadMet(pairKey(m)) ? ' (ohne Partner)' : ''));
   const bar = $('#ripBar');
+  const pend = last.party.filter((m) => m && pendingDeath(pairKey(m))).map((m) => ((DEX.dex[m.species] || {}).n || '?') + ' bis nach deinem Kampf gegen ' + pendingDeath(pairKey(m)).name);
   if (dead.length) { bar.innerHTML = `☠ ${esc(dead.join(', '))} im Team · erst in die Box legen, bis dahin keine Kämpfe`; bar.classList.remove('hidden'); }
+  else if (pend.length) { bar.innerHTML = `⏳ Partner tot, darf noch kämpfen: ${esc(pend.join(', '))}`; bar.classList.remove('hidden'); }
   else bar.classList.add('hidden');
   const started = last.inBattle && !guardWasBattle; guardWasBattle = last.inBattle;
   if (started && dead.length) {
@@ -524,19 +532,24 @@ function soloUi() {
   const st = ($('#chatStat').textContent || '').replace('✓', '');
   el.innerHTML = `${esc(partner)} offline<br><small>${esc(st)}</small><br><small>Solo noch ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · keine Arena-/Story-Kämpfe</small>`;
 }
+function bossLabel(title, line) {
+  const m = /^-?\s*([^:]+):/.exec(line); // Top 4: "Lorelei: ..."
+  return (/^Top 4/.test(title) && m ? m[1].trim() : title.replace(/\s*\(.*\)\s*$/, '').replace(/^Orden \d+ – /, '')).slice(0, 40) || 'Boss';
+}
 function bossFight(last) {
   if (!last.trainerBattle) return null;
   const game = running || 'fr', tab = RULES.find((t) => t.title === GAMES[game].tab); if (!tab) return null;
   const nats = new Set(last.enemyParty.map((m) => (DEX.dex[m.species] || {}).d));
   // Pflichtkampf im Labor bei Spielstart ist immer erlaubt (sonst kommt man allein nie aus dem Labor)
   if (game === 'fr' && !last.badges && /Alabastia/.test(last.loc || '')) return null;
-  if (game === 'fr' && [4, 5, 6].some((n) => nats.has(n))) return 'Rivalenkampf';
+  BOSSNAME = '';
+  if (game === 'fr' && [4, 5, 6].some((n) => nats.has(n))) { BOSSNAME = 'Rivale Blau'; return 'Rivalenkampf'; }
   for (const sec of tab.secs) {
     const lines = /^Orden \d/.test(sec.title) ? [sec.lines[0] || ''] : /^Top 4/.test(sec.title) ? sec.lines.map((l) => l.replace(/^-?\s*[^:]+:\s*/, '')) : [];
     for (const line of lines) {
       const team = parseTeam(line.replace(/^-\s*/, '')).map((p) => p.nat).filter(Boolean);
       const hit = team.filter((n) => nats.has(n)).length;
-      if (team.length && hit >= Math.min(3, team.length)) return /^Orden/.test(sec.title) ? 'Arena-/Boss-Kampf' : 'Top-4-/Champion-Kampf';
+      if (team.length && hit >= Math.min(3, team.length) && (BOSSNAME = bossLabel(sec.title, line))) return /^Orden/.test(sec.title) ? 'Arena-/Boss-Kampf' : 'Top-4-/Champion-Kampf';
     }
   }
   return null;
