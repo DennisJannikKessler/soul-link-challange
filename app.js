@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=25';
-import { STORY } from './story.js?v=25';
-import { startRec, stopRec, isRecording } from './rec.js?v=25';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=25';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=26';
+import { STORY } from './story.js?v=26';
+import { startRec, stopRec, isRecording } from './rec.js?v=26';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, graveyard, metName, pairKey } from './soul.js?v=26';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -335,7 +335,8 @@ async function poll() {
     const st = await readState(); if (!st) return;
     const m = mem(st), y = SYMS[running];
     const party = []; for (let i = 0; i < 6; i++) party.push(decodeMon(m.bytes(y.gPlayerParty + i * 100, 100)));
-    const cb2 = m.u32(y.gMain + 4) & ~1, inBattle = cb2 === (y.BattleMainCB2 & ~1);
+    // gMain.inBattle (Bit 1 von Byte 0x439): hängt nicht an Code-Adressen, die sich mit jeder ROM-Version verschieben
+    const cb2 = m.u32(y.gMain + 4) & ~1, inBattle = !!(m.u8(y.gMain + 0x439) & 2);
     CB2COUNT[cb2] = (CB2COUNT[cb2] || 0) + 1; // häufigster Wert = Oberwelt
     const ow = +Object.keys(CB2COUNT).reduce((a, k) => (CB2COUNT[k] > (CB2COUNT[a] || 0) ? k : a), cb2);
     LIVEFAST = inBattle || cb2 !== ow;
@@ -380,8 +381,9 @@ function initLive() {
   const grab = document.createElement('canvas'); grab.width = 240; grab.height = 160; const gx = grab.getContext('2d');
   let next = 0, busy = false;
   window.SLC_AFTERDRAW = (gl) => {
-    const now = performance.now(); if (now < next || busy || !isConnected()) return;
-    next = now + (LIVEFAST ? 110 : 330); busy = true; // Kampf/Menü flüssiger, Oberwelt sparsam
+    const now = performance.now(); if (busy && now - busy > 2000) busy = false; // falls ein Bild hängen bleibt
+    if (now < next || busy || !isConnected()) return;
+    next = now + (LIVEFAST ? 110 : 330); busy = now; // Kampf/Menü flüssiger, Oberwelt sparsam
     gx.drawImage(gl.canvas, 0, 0, 240, 160);
     grab.toBlob((bl) => {
       if (!bl) { busy = false; return; }
