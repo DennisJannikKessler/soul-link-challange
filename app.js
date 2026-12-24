@@ -1,8 +1,8 @@
 // Soul-Link-Challenge App (Einzelspieler-Basis). Emulator: mGBA (wasm).
-import { initChat, onNet, isConnected, netSend } from './chat.js?v=33';
-import { STORY } from './story.js?v=33';
-import { startRec, stopRec, isRecording } from './rec.js?v=33';
-import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, pendingDeath, fightDone, graveyard, metName, pairKey } from './soul.js?v=33';
+import { initChat, onNet, isConnected, netSend } from './chat.js?v=34';
+import { STORY } from './story.js?v=34';
+import { startRec, stopRec, isRecording } from './rec.js?v=34';
+import { initSoul, shareState, checkDeaths, partnerState, isDeadMet, pendingDeath, fightDone, graveyard, metName, pairKey } from './soul.js?v=34';
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const DEMO = qs.has('demo');
@@ -11,6 +11,8 @@ const GAMES = {
   fr: { name: 'Feuerrot', gen: 1, sys: 'gba', file: 'fr.gba', maps: 'data/fr_maps.json', syms: 'data/fr_syms.json', tab: 'Gen 1 – Feuerrot' },
   ss: { name: 'SoulSilver (Johto)', gen: 2, sys: 'nds', file: 'ss.nds', tab: 'Gen 2 – HeartGold/SoulSilver (Johto)' },
   em: { name: 'Smaragd', gen: 3, sys: 'gba', file: 'em.gba', maps: 'data/em_maps.json', syms: 'data/em_syms.json', tab: 'Gen 3 – Smaragd (Hoenn)' },
+  // Eigene Einzel-Challenge (Smaragd-Basis, Regeln stecken im Spiel): bewusst ohne syms/maps, damit die App hier nie in den Spiel-RAM schaut oder schreibt
+  ez: { name: 'Einzel-Challenge', sys: 'gba', file: 'ez.gba' },
 };
 const ORDER = ['fr', 'ss', 'em'];
 const SKINS = { lila: '#3b2fc9', rot: '#c0262d', tuerkis: '#159a9c', schwarz: '#26262c', silber: '#a9adb8' };
@@ -20,6 +22,9 @@ const TYPE_COL = ['#a8a878', '#c03028', '#a890f0', '#a040a0', '#e0c068', '#b8a03
 const S = Object.assign({ room: '', speed: 2.5, players: '1', challenge: '1', mode: 'soft', me: 'Dennis', skin: 'lila', game: 'fr' }, JSON.parse(localStorage.getItem('slc') || '{}'));
 const saveS = () => localStorage.setItem('slc', JSON.stringify(S));
 document.body.dataset.skin = S.skin;
+const isEz = () => S.game === 'ez';
+// Zweispieler gibt es nur in der Soul-Link-Challenge; die Einstellung bleibt gemerkt, während die Einzel-Challenge gewählt ist
+const isTwo = () => S.players === '2' && !isEz();
 
 // ---------- IndexedDB (ROMs + Spielstand-Kopien) ----------
 const idb = new Promise((res, rej) => {
@@ -101,22 +106,25 @@ function initStart() {
   renderStart();
 }
 async function renderStart() {
+  document.body.classList.toggle('ez', isEz());
+  $('#title').innerHTML = isEz() ? '<span>EINZEL</span>CHALLENGE' : '<span>SOUL-LINK</span>CHALLENGE';
   const rows = [];
-  for (const g of ORDER) {
+  for (const g of isEz() ? ['ez'] : ORDER) {
     const has = await dbGet('roms', g);
     const nds = GAMES[g].sys === 'nds';
-    rows.push(`<div class="rom ${has ? 'ok' : ''}"><b>Gen ${GAMES[g].gen}: ${GAMES[g].name}<small>${has ? 'Spieldatei geladen' : nds ? 'DS-Spiel, kommt mit dem DS-Emulator' : 'Spieldatei fehlt'}</small></b><button data-g="${g}">${has ? 'Ändern' : 'Laden'}</button></div>`);
+    rows.push(`<div class="rom ${has ? 'ok' : ''}"><b>${GAMES[g].gen ? `Gen ${GAMES[g].gen}: ` : ''}${GAMES[g].name}<small>${has ? 'Spieldatei geladen' : nds ? 'DS-Spiel, kommt mit dem DS-Emulator' : 'Spieldatei fehlt'}</small></b><button data-g="${g}">${has ? 'Ändern' : 'Laden'}</button></div>`);
   }
   $('#roms').innerHTML = rows.join('');
   $('#roms').onclick = (e) => { const g = e.target.dataset.g; if (!g) return; pickFile('.gba,.nds,.zip', async (f) => { await dbPut('roms', g, new Uint8Array(await f.arrayBuffer())); toast(`${GAMES[g].name} gespeichert`); renderStart(); }); };
-  $('#roomOpt').classList.toggle('hidden', S.players !== '2');
-  if (S.players === '2' && S.rooms && S.rooms[S.room] && S.rooms[S.room].me !== S.me) { S.rooms[S.room].me = S.me; saveS(); }
+  $('#roomOpt').classList.toggle('hidden', !isTwo());
+  if (isTwo() && S.rooms && S.rooms[S.room] && S.rooms[S.room].me !== S.me) { S.rooms[S.room].me = S.me; saveS(); }
   { const rs = Object.entries(S.rooms || {}).sort((a, b) => (b[1].used || 0) - (a[1].used || 0));
     $('#roomList').innerHTML = rs.map(([r, x]) => `<button data-r="${esc(r)}" class="${r === S.room ? 'on' : ''}">${esc(x.partnerName || (x.me === 'Dennis' ? 'Justin' : 'Dennis'))}<small>${esc(r)}</small></button>`).join('');
     $('#nameMe').value = roomInfo().myName || ''; $('#nameMe').placeholder = S.me; $('#nameP').value = roomInfo().partnerName || ''; $('#nameP').placeholder = roleOther(); }
-  { const g = S.game in GAMES ? S.game : 'fr', t = snapText(g); $('#resumeInfo').innerHTML = t || 'Noch kein Sicherungspunkt in diesem Modus. Weiterspielen startet das Spiel von vorn bzw. beim letzten Speichern im Spiel.'; $('#resumeInfo').classList.remove('hidden'); }
-  $('#newgame').textContent = S.players === '2' ? 'Neues Spiel (nur Zweispieler, Raum ' + (S.room || '–') + ')' : 'Neues Spiel (nur Einzelspieler)';
-  $('#starthint').textContent = S.players === '2' ? 'Zweispieler: eigener Spielstand, getrennt vom Einzelspieler. Beim ersten Mal startet ein neues Spiel.' : 'Einzelspieler: eigener Spielstand, Challenge allein, Regeln wie Nuzlocke ohne Paare.';
+  { const g = S.game in GAMES ? S.game : 'fr', t = snapText(g); $('#resumeInfo').innerHTML = t || (isEz() ? 'Noch kein Sicherungspunkt. Weiterspielen startet das Spiel von vorn bzw. beim letzten Speichern im Spiel.' : 'Noch kein Sicherungspunkt in diesem Modus. Weiterspielen startet das Spiel von vorn bzw. beim letzten Speichern im Spiel.'); $('#resumeInfo').classList.remove('hidden'); }
+  $('#newgame').textContent = isTwo() ? 'Neues Spiel (nur Zweispieler, Raum ' + (S.room || '–') + ')' : 'Neues Spiel (nur Einzelspieler)';
+  $('#starthint').textContent = isTwo() ? 'Zweispieler: eigener Spielstand, getrennt vom Einzelspieler. Beim ersten Mal startet ein neues Spiel.' : 'Einzelspieler: eigener Spielstand, Challenge allein, Regeln wie Nuzlocke ohne Paare.';
+  if (isEz()) { $('#newgame').textContent = 'Neues Spiel (nur Einzel-Challenge)'; $('#starthint').textContent = 'Eigener Spielstand, getrennt von der Soul-Link-Challenge. Die Regeln stecken fest im Spiel.'; }
 }
 // iOS kennt .gba/.nds/.sav nicht und graut sie bei einem Filter aus -> kein Filter, Endung selbst prüfen
 function pickFile(accept, cb) {
@@ -146,11 +154,11 @@ async function ensureEmu() {
 // Spielstand nur des gewählten Modus löschen (Spiel-Speicher, Schnappschüsse, Friedhof, Solo-Zeit)
 // Zweispieler: jeder Raum hat seinen eigenen Spielstand. Der erste Raum (mit Justin) behält den alten Dateinamen.
 const roomSlug = (r) => String(r || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
-const saveBase = (g) => GAMES[g].file.replace(/\.[^.]+$/, '') + (S.players === '2' ? '_zwei' + (S.room && S.room !== S.legacyRoom ? '_' + roomSlug(S.room) : '') : '_einzel');
+const saveBase = (g) => GAMES[g].file.replace(/\.[^.]+$/, '') + (isTwo() ? '_zwei' + (S.room && S.room !== S.legacyRoom ? '_' + roomSlug(S.room) : '') : '_einzel');
 const roleOther = () => (S.me === 'Dennis' ? 'Justin' : 'Dennis');
 const roomInfo = () => (S.rooms && S.rooms[S.room]) || {};
-const myName = () => (S.players === '2' && roomInfo().myName) || S.me;
-const partnerName = () => (S.players === '2' && roomInfo().partnerName) || roleOther();
+const myName = () => (isTwo() && roomInfo().myName) || S.me;
+const partnerName = () => (isTwo() && roomInfo().partnerName) || roleOther();
 function rememberRoom() { if (!S.room) return; S.rooms = S.rooms || {}; S.rooms[S.room] = { ...roomInfo(), me: S.me, used: Date.now() }; saveS(); }
 // Spielrunde im Zweispieler: "Neues Spiel" bei einem setzt beide zurück (auch wenn der andere gerade offline ist)
 const roundKey = (g) => `slc_round_${g}_${S.room}`;
@@ -160,14 +168,14 @@ async function wipeMode(g) {
   const dirs = new Set(Object.values(paths).filter((x) => typeof x === 'string' && x.startsWith('/')));
   for (const dir of dirs) { let list = []; try { list = emu.FS.readdir(dir); } catch (e) { continue; } for (const f of list) if (f.startsWith(base + '.') || f.startsWith(base + '_')) { try { emu.FS.unlink(dir + '/' + f); n++; } catch (e) { } } }
   await emu.FSSync();
-  const mk = S.players === '2' ? 'zwei_' + S.room : 'einzel';
+  const mk = isTwo() ? 'zwei_' + S.room : 'einzel';
   for (const k of [`slc_dead_${g}_${mk}`, `slc_pstate_${g}_${mk}`, seedKey(g), snapKey(g, 'resume'), snapKey(g, 'quick'), `slc_routes_${base}`]) localStorage.removeItem(k);
-  if (S.players === '2') localStorage.removeItem('slc_solo_' + S.room);
+  if (isTwo()) localStorage.removeItem('slc_solo_' + S.room);
   return n;
 }
 async function newGame() {
-  const g = S.game in GAMES ? S.game : 'fr', two = S.players === '2', modeTxt = two ? 'Zweispieler' : 'Einzelspieler';
-  if (!confirm(two ? `Neues Spiel im Zweispieler (Raum ${S.room})?\n\nEuer Zweispieler-Spielstand von ${GAMES[g].name} wird bei BEIDEN gelöscht, auch bei ${partnerName()}, sobald dessen Handy verbunden ist. Einzelspieler bleibt unverändert.` : `Neues Spiel im ${modeTxt}?\n\nDer ${modeTxt}-Spielstand von ${GAMES[g].name} wird gelöscht. Der andere Modus bleibt unverändert.`)) return;
+  const g = S.game in GAMES ? S.game : 'fr', two = isTwo(), modeTxt = two ? 'Zweispieler' : 'Einzelspieler';
+  if (!confirm(isEz() ? 'Neues Spiel in der Einzel-Challenge?\n\nDein laufender Versuch wird gelöscht. Die Soul-Link-Challenge bleibt unverändert.' : two ? `Neues Spiel im Zweispieler (Raum ${S.room})?\n\nEuer Zweispieler-Spielstand von ${GAMES[g].name} wird bei BEIDEN gelöscht, auch bei ${partnerName()}, sobald dessen Handy verbunden ist. Einzelspieler bleibt unverändert.` : `Neues Spiel im ${modeTxt}?\n\nDer ${modeTxt}-Spielstand von ${GAMES[g].name} wird gelöscht. Der andere Modus bleibt unverändert.`)) return;
   try {
     const n = await wipeMode(g);
     if (two) { localStorage.setItem(roundKey(g), String(Date.now())); localStorage.setItem('slc_round_announce', '1'); }
@@ -188,15 +196,26 @@ function initRoundNet() {
     setTimeout(() => location.replace(location.pathname + '?play'), 1500);
   });
 }
+// Ein Schnappschuss passt nur zu genau der Spieldatei, mit der er gemacht wurde. Nach einer neuen Version der
+// Einzel-Challenge startet das Spiel deshalb vom Speichern im Spiel (.sav), alte Schnappschüsse kommen weg.
+const romKey = (g) => `slc_rom_${saveBase(g)}`;
+const romTag = (rom) => { let h = rom.length; for (let i = 0; i < rom.length; i += 61) h = (Math.imul(h, 31) + rom[i]) | 0; return String(h); };
+function dropOldStates(emu, g, rom) {
+  const old = localStorage.getItem(romKey(g)); if (!old || old === romTag(rom)) return;
+  const base = saveBase(g), dirs = new Set(Object.values(emu.filePaths()).filter((x) => typeof x === 'string' && x.startsWith('/')));
+  for (const dir of dirs) { let list = []; try { list = emu.FS.readdir(dir); } catch (e) { continue; } for (const f of list) if (f.startsWith(base + '_auto') || f.startsWith(base + '.ss')) try { emu.FS.unlink(dir + '/' + f); } catch (e) { } }
+  sessionStorage.removeItem('slc_resume8'); localStorage.removeItem(snapKey(g, 'resume'));
+  toast('Neue Spielversion: weiter geht es beim letzten Speichern im Spiel', 4000);
+}
 async function startGame() {
   const g = S.game in GAMES ? S.game : 'fr';
   show('game');
-  if (S.players === '2') rememberRoom();
+  if (isTwo()) rememberRoom();
   $('#myName').textContent = myName(); $('#pName').textContent = partnerName();
-  $('#pwait').textContent = S.players === '2' ? 'Warte auf ' + $('#pName').textContent + ' …' : 'Einzelspieler';
-  initChat({ me: S.me, partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', demo: DEMO, peerHost: qs.get('broker') });
-  if (S.players === '2' && !DEMO) { initSolo(); initCoop(); initRoundNet(); initLive(); }
-  initSoul({ game: g, me: myName(), partner: $('#pName').textContent, room: S.players === '2' ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast, epoch: () => (S.players === '2' ? getRound(g) : 1) });
+  $('#pwait').textContent = isTwo() ? 'Warte auf ' + $('#pName').textContent + ' …' : 'Einzelspieler';
+  initChat({ me: S.me, partner: $('#pName').textContent, room: isTwo() ? S.room : '', demo: DEMO, peerHost: qs.get('broker') });
+  if (isTwo() && !DEMO) { initSolo(); initCoop(); initRoundNet(); initLive(); }
+  initSoul({ game: g, me: myName(), partner: $('#pName').textContent, room: isTwo() ? S.room : '', mode: S.mode, onChange: () => renderTeams(), toast, epoch: () => (isTwo() ? getRound(g) : 1) });
   if (DEMO) return startDemo();
   if (GAMES[g].sys === 'nds') { toast('DS-Emulator kommt noch'); return; }
   const rom = await dbGet('roms', g);
@@ -209,8 +228,10 @@ async function startGame() {
     const path = p.gamePath + '/' + file;
     try { emu.FS.unlink(path); } catch (e) { }
     emu.FS.writeFile(path, rom);
+    if (isEz()) dropOldStates(emu, g, rom);
     if (!emu.loadGame(path)) throw new Error('Spiel konnte nicht starten');
     running = g;
+    if (isEz()) localStorage.setItem(romKey(g), romTag(rom));
     // Nach "Bild neu laden": genau dort weiter, wo man war
     if (sessionStorage.getItem('slc_resume8')) { sessionStorage.removeItem('slc_resume8'); setTimeout(() => { try { EMU.loadStateSlot(8, 0); } catch (e) { } }, 300); }
     // iPhone: Emulator-Canvas behält feste Pixelgröße, sonst zeichnet er nur in eine Ecke
@@ -220,7 +241,7 @@ async function startGame() {
     setInterval(() => { if (cv.width !== cw || cv.height !== ch) { CVINFO.seen.add(cv.width + 'x' + cv.height); CVINFO.resets++; cv.width = cw; cv.height = ch; } }, 500);
     applySpeed(); applyMute();
     setInterval(poll, 2000);
-    setInterval(backupSave, 10000);
+    setInterval(backupSave, isEz() ? 3000 : 10000); // Einzel-Challenge: nach einer Niederlage löscht das Spiel den Stand, der alte Sicherungspunkt muss schnell mit weg
   } catch (e) { toast(e.message, 5000); }
 }
 // iPhone wirft das Spielbild (WebGL) manchmal weg, z.B. nach App-Wechsel. Dann: Zwischenstand merken und Seite neu laden.
@@ -343,11 +364,11 @@ function decodeMon(raw) {
 // ---------- Zusatz-Starter: Seed ins Spiel schreiben (VAR_CHALLENGE_SEED), solange noch kein Pokémon im Team ----------
 // Einzelspieler: zufällig pro neuem Spiel. Zweispieler: wird übers Netz abgeglichen, damit beide dieselben 3 bekommen.
 const SEEDCFG = { fr: { varsOff: 0x1000, v: 0x4090 } };
-const seedKey = (g) => `slc_seed_${g}_${S.players === '2' ? 'zwei_' + S.room : 'einzel'}`;
+const seedKey = (g) => `slc_seed_${g}_${isTwo() ? 'zwei_' + S.room : 'einzel'}`;
 function mySeed() {
-  if (S.players === '2') return 1 + (getRound(running) % 65535); // Zweispieler: aus der gemeinsamen Spielrunde, bei beiden gleich
+  if (isTwo()) return 1 + (getRound(running) % 65535); // Zweispieler: aus der gemeinsamen Spielrunde, bei beiden gleich
   let s = +localStorage.getItem(seedKey(running)) || 0;
-  if (!s) { s = 1 + (crypto.getRandomValues(new Uint16Array(1))[0] % 65535); localStorage.setItem(seedKey(running), s); if (S.players === '2') netSend({ t: 'seed', s, fixed: false }); }
+  if (!s) { s = 1 + (crypto.getRandomValues(new Uint16Array(1))[0] % 65535); localStorage.setItem(seedKey(running), s); if (isTwo()) netSend({ t: 'seed', s, fixed: false }); }
   return s;
 }
 const teamEmpty = () => !!LAST && !LAST.party.some(Boolean);
@@ -363,6 +384,7 @@ function initSeedNet() {
 // 16-Bit-Wert in den Spiel-RAM schreiben: Schnappschuss machen, Wert ändern, Schnappschuss laden
 async function pokeRam16(addr, val) { return pokeRam([[addr, val]]); }
 async function pokeRam(list) {
+  if (!SYMS[running]) return false;
   const emu = EMU, p = emu.filePaths();
   try { emu.pauseGame(); } catch (e) { }
   try {
@@ -417,7 +439,7 @@ async function poll() {
     checkDeaths(LAST, (sp) => (DEX.dex[sp] || {}).n || '?', (sp) => (DEX.dex[sp] || {}).d || 0);
     guardDead(LAST); guardSolo(LAST);
     await enforceDead(LAST, y);
-    if (S.players === '2') shareState(LAST);
+    if (isTwo()) shareState(LAST);
     renderTeams();
   } catch (e) { console.warn('poll', e); }
 }
@@ -459,7 +481,7 @@ async function enforceDead(last, y) {
 }
 // Soul Link: Hat der Partner auf dem Fangort meines Pokémon nichts gefangen, hat es keinen Partner und darf nicht kämpfen
 function unpaired(m) {
-  if (S.players !== '2' || !m || !PARTNER || !PARTNER.routes) return false;
+  if (!isTwo() || !m || !PARTNER || !PARTNER.routes) return false;
   const r = PARTNER.routes[metName(running || 'fr', m.met)];
   return !!(r && r.result !== 'gefangen');
 }
@@ -482,7 +504,7 @@ function guardDead(last) {
 // ---------- Gemeinsam speichern/laden (Zweispieler, beide online) ----------
 // Sichern/Schnellspeichern sichert beide Spiele ohne Nachfrage. Schnellladen nur nach OK des anderen.
 // Im Solo (Partner offline) gilt alles nur fürs eigene Spiel.
-const coop = () => S.players === '2' && isConnected();
+const coop = () => isTwo() && isConnected();
 // ---------- Partner-Livebild: eigenes Bild klein (240x160 JPEG) ca. 3x pro Sekunde rüberschicken ----------
 function initLive() {
   const grab = document.createElement('canvas'); grab.width = 240; grab.height = 160; const gx = grab.getContext('2d');
@@ -643,10 +665,10 @@ function standTime(ts) {
 function renderTeams() {
   if (!LAST) return;
   renderCap();
-  if (S.players === '2' && partnerState()) PARTNER = partnerState();
+  if (isTwo() && partnerState()) PARTNER = partnerState();
   if (PARTNER) {
     $('#pTeam').innerHTML = alignPairs(LAST.party, PARTNER.party).map((m, i) => monEl(m, 'p' + i)).join('');
-    const old = S.players === '2' && !isConnected() && PARTNER.ts;
+    const old = isTwo() && !isConnected() && PARTNER.ts;
     $('#pLoc').textContent = `${PARTNER.loc} · ${PARTNER.badges} Orden` + (old ? ' · Stand ' + standTime(PARTNER.ts) : '');
   }
   $('#myTeam').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => monEl(LAST.party[i], i)).join('');
@@ -660,14 +682,17 @@ async function setResumePoint() { if (!EMU) return false; try { const ok = EMU.f
 // Kurzinfo zum Stand für den Startbildschirm (wo man beim Weiterspielen landet)
 const snapKey = (g, kind) => `slc_snap_${saveBase(g)}_${kind}`;
 function snap(kind) {
-  if (!running || !LAST) return;
+  if (!running) return;
+  if (isEz()) { localStorage.setItem(snapKey(running, kind), JSON.stringify({ ts: Date.now(), plain: true })); return; }
+  if (!LAST) return;
   const team = LAST.party.filter(Boolean).map((m) => `${(DEX.dex[m.species] || {}).n || '?'} ${m.level}`);
   localStorage.setItem(snapKey(running, kind), JSON.stringify({ ts: Date.now(), loc: LAST.loc, badges: LAST.badges, team }));
 }
 function snapText(g) {
   const get = (k) => { try { return JSON.parse(localStorage.getItem(snapKey(g, k)) || 'null'); } catch (e) { return null; } };
   const r = get('resume'), q = get('quick'), out = [];
-  if (r) out.push(`<b>Weiterspielen startet hier:</b> ${esc(r.loc || '?')} · ${r.badges} Orden · ${standTime(r.ts)}<br><small>${esc(r.team.join(', ') || 'noch kein Pokémon')}</small>`);
+  if (r && r.plain) out.push(`<b>Weiterspielen startet beim letzten Sichern:</b> ${standTime(r.ts)}`);
+  else if (r) out.push(`<b>Weiterspielen startet hier:</b> ${esc(r.loc || '?')} · ${r.badges} Orden · ${standTime(r.ts)}<br><small>${esc(r.team.join(', ') || 'noch kein Pokémon')}</small>`);
   if (q) out.push(`<b>Schnellspeicher:</b> ${esc(q.loc || '?')} · ${standTime(q.ts)} <small>(im Spiel: Zahnrad → Schnellladen)</small>`);
   return out.join('<br>');
 }
@@ -675,7 +700,7 @@ async function backupSave() {
   if (!EMU) return;
   try {
     await EMU.FSSync();
-    const s = EMU.getSave(); if (!s) return;
+    const s = EMU.getSave(); if (!s) { if (isEz() && !lastSaveHash) lastSaveHash = 'leer'; return; } // 'leer': auch das allererste Speichern zählt
     const h = s.length + ':' + s.reduce((a, b, i) => (a + b * (i % 251 + 1)) % 1000000007, 0);
     if (h === lastSaveHash) return;
     const first = !lastSaveHash; lastSaveHash = h;
@@ -685,7 +710,7 @@ async function backupSave() {
 }
 function exportSave() {
   const s = EMU && EMU.getSave(); if (!s) return toast('Noch kein Spielstand');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s])); a.download = `${GAMES[running].name}_${S.players === '2' ? 'Zweispieler' : 'Einzel'}_${S.me}_${new Date().toISOString().slice(0, 10)}.sav`; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s])); a.download = `${GAMES[running].name}_${isEz() ? '' : (isTwo() ? 'Zweispieler' : 'Einzel') + '_' + S.me + '_'}${new Date().toISOString().slice(0, 10)}.sav`; a.click();
 }
 
 // ---------- Panel: Info / Bericht ----------
@@ -693,7 +718,18 @@ let panelMode = null, infoTab = 1;
 function openPanel(mode) { if (mode === 'report' && EMU) try { EMU.pauseGame(); } catch (e) { } if (mode === 'report') { repArg = null; repTab = 0; repGame = null; } panelMode = mode; $('#panel').classList.remove('hidden'); mode === 'info' ? renderInfo() : renderReport(); }
 function closePanel() { $('#panel').classList.add('hidden'); if (panelMode === 'report' && EMU) try { EMU.resumeGame(); } catch (e) { } panelMode = null; }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const EZ_RULES = [
+  ['Ablauf', ['Hoenn mit 8 Orden und Top 4. Danach kommen Johto, Kanto und Ash (noch im Bau).', 'Jeder neue Versuch wird neu ausgewürfelt: Starter, wilde Pokémon, Fähigkeiten, Attacken und Boss-Teams.']],
+  ['Regeln (stecken fest im Spiel)', ['Am Level-Cap gibt es keine EP mehr.', 'Ab dem ersten Ball zählt pro Route nur die erste Begegnung. Doppelte zählen nicht, Shinys darfst du immer fangen.', 'Besiegte Pokémon bleiben besiegt. Ein Joker pro Versuch holt eins zurück.', 'Im Leiterkampf nur so viele Pokémon, wie der Leiter hat.', 'Heilitems im Kampf nur so viele, wie der Gegner benutzt.', 'Ist das ganze Team besiegt, löscht das Spiel den Stand und du fängst von vorne an.']],
+  ['Im Spiel', ['START → BERICHT: nächster Boss mit Team, Attacken deiner Pokémon und Joker.']],
+  ['Sichern', ['Speichern im Spiel und der Knopf „Sichern“ im Menü ☰ merken sich die Stelle. Dort geht es beim nächsten Öffnen weiter.', 'Vor einer neuen Spieldatei bitte im Spiel speichern, dann läuft dein Versuch weiter.']],
+];
+function renderEzInfo() {
+  $('#tabs').innerHTML = '<button class="on">Regeln</button>'; $('#tabs').onclick = null;
+  $('#pbody').innerHTML = '<h2>Einzel-Challenge</h2>' + EZ_RULES.map(([t, l]) => `<h3>${esc(t)}</h3><ul>${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`).join('');
+}
 function renderInfo(q = '') {
+  if (isEz()) return renderEzInfo();
   const short = (t) => t.startsWith('Gen ') ? t.split(' – ')[0] : 'Regeln';
   $('#tabs').innerHTML = RULES.map((t, i) => `<button data-t="${i}" class="${i === infoTab ? 'on' : ''}">${esc(short(t.title))}</button>`).join('');
   $('#tabs').onclick = (e) => { if (e.target.dataset.t) { infoTab = +e.target.dataset.t; renderInfo(); } };
@@ -918,7 +954,7 @@ function repLeaders() {
 
 // ----- Seite 6: Routen (erste Begegnung) -----
 function repRoutes() {
-  const mine = running ? getRoutes() : {}, theirs = (S.players === '2' && PARTNER && PARTNER.routes) || null;
+  const mine = running ? getRoutes() : {}, theirs = (isTwo() && PARTNER && PARTNER.routes) || null;
   const names = [...new Set([...Object.keys(mine), ...Object.keys(theirs || {})])].sort((a, b) => ((mine[a] || theirs[a]).ts) - ((mine[b] || theirs[b]).ts));
   const ICON = { gefangen: '✅', besiegt: '⚔️', geflohen: '🏃' };
   const cell = (x) => x ? `<td><i class="rmon" data-nat="${(DEX.dex[x.species] || {}).d || 0}" style="${sprStyle((DEX.dex[x.species] || {}).d || 0)}"></i> ${esc((DEX.dex[x.species] || {}).n || '?')} ${x.level}<br><small>${ICON[x.result] || ''} ${x.result}</small></td>` : '<td class="cls">noch offen</td>';
@@ -1004,7 +1040,7 @@ function startDemo() {
     const r = qs.get('join').slice(0, 40), role = qs.get('role') === 'Dennis' ? 'Dennis' : 'Justin';
     if (S.legacyRoom === undefined) S.legacyRoom = S.room || '';
     if (S.room && S.rooms && !S.rooms[S.room]) S.rooms[S.room] = { me: S.me, used: Date.now() - 1 };
-    S.rooms = S.rooms || {}; S.players = '2'; S.room = r; S.me = role;
+    S.rooms = S.rooms || {}; S.players = '2'; S.game = 'fr'; S.room = r; S.me = role;
     S.rooms[r] = { ...(S.rooms[r] || {}), me: role, myName: (qs.get('to') || '').slice(0, 20), partnerName: (qs.get('from') || '').slice(0, 20), used: Date.now() };
     saveS(); history.replaceState(null, '', location.pathname); initStart();
     toast(`Raum von ${S.rooms[r].partnerName || 'deinem Partner'} übernommen. Feuerrot-Datei laden, dann Weiterspielen.`, 6000);
